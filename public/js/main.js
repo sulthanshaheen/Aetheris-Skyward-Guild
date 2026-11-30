@@ -10,6 +10,7 @@ import { AudioManager } from './audioManager.js';
 import { GmMapEditor } from './gmMapEditor.js';
 import { MobileControls, isMobileDevice, isPortraitPhone, requestLandscapeMode } from './mobileControls.js';
 import { CombatManager, POWERUP_SPECS } from './combatManager.js';
+import { PetCompanion } from './petCompanion.js';
 
 // ======================== STATE ========================
 
@@ -100,6 +101,7 @@ const skyEnv = new SkyEnvironment(scene, textures, renderer);
 const particles = new ParticleSystem(scene, textures.glow);
 const worldBuilder = new WorldBuilder(scene, textures);
 const combatManager = new CombatManager(scene, textures, particles, audio);
+const petCompanion = new PetCompanion(scene, particles);
 const npcManager = new NpcManager(scene);
 const localCharacter = new HumanCharacter();
 const controller = new PlayerController(localCharacter, camera, canvas, textures.shadow, particles, audio);
@@ -417,6 +419,8 @@ function updateObjectiveTracker() {
   list.innerHTML = '';
 
   const relicsDone = state.collectedRelics >= state.totalRelics;
+  const hasBoss = combatManager.hasBossInWorld();
+  const bossDone = combatManager.isBossDefeated();
 
   if (state.totalRelics > 0) {
     const li = document.createElement('li');
@@ -425,8 +429,16 @@ function updateObjectiveTracker() {
     list.appendChild(li);
   }
 
+  if (hasBoss) {
+    const bossObj = (world.objectives || []).find((o) => o.type === 'defeat_boss');
+    const bLi = document.createElement('li');
+    bLi.className = bossDone ? 'done' : 'ready';
+    bLi.innerHTML = `<span class="obj-check">${bossDone ? '✓' : '★'}</span> ${escapeHtml((bossObj && bossObj.label) || 'Kalahkan Raja Monster')}`;
+    list.appendChild(bLi);
+  }
+
   const goalLi = document.createElement('li');
-  goalLi.className = state.missionClearedThisRun ? 'done' : (relicsDone ? 'ready' : '');
+  goalLi.className = state.missionClearedThisRun ? 'done' : (relicsDone && bossDone ? 'ready' : '');
   goalLi.innerHTML = `<span class="obj-check">${state.missionClearedThisRun ? '✓' : '◎'}</span> Masuki Gerbang Portal Puncak`;
   list.appendChild(goalLi);
 }
@@ -498,6 +510,11 @@ function checkWorldInteractions() {
           if (state.portalCooldown <= 0) {
             state.portalCooldown = 2.0;
             showToast(`Kumpulkan ${state.totalRelics - state.collectedRelics} Relik Aether lagi sebelum masuk portal!`, 'warn');
+          }
+        } else if (!combatManager.isBossDefeated()) {
+          if (state.portalCooldown <= 0) {
+            state.portalCooldown = 2.0;
+            showToast('Kalahkan Raja Monster terlebih dahulu untuk membuka Gerbang Portal Puncak!', 'warn');
           }
         } else {
           state.missionClearedThisRun = true;
@@ -593,6 +610,10 @@ function recalcPlayerStats(resetHp = false) {
       spdBonus += acc.stats.speedBonus || 0;
     }
     localCharacter.setShopAccessory(state.player.equippedAccessory || null);
+    const petObj = state.shopCatalog.find((x) => x.id === state.player.equippedPet) || null;
+    petCompanion.setPet(petObj);
+  } else {
+    petCompanion.setPet(null);
   }
 
   state.playerMaxHp = maxHp;
@@ -821,12 +842,16 @@ function renderShopModal() {
     const isEquipped =
       (item.category === 'uniform' && state.player && state.player.equippedUniform === item.id) ||
       (item.category === 'accessory' && state.player && state.player.equippedAccessory === item.id) ||
+      (item.category === 'pet' && state.player && state.player.equippedPet === item.id) ||
       (item.category === 'weapon' && state.player && (state.player.equippedWeapon || 'wpn_sky_blade') === item.id);
 
     let statsLine = '';
     if (item.combat) {
       const modeTxt = item.combat.kind === 'ranged' ? 'Jarak Jauh' : 'Jarak Dekat';
       statsLine = `${item.combat.damage} DMG · ${modeTxt} · Jangkauan ${item.combat.range}m`;
+    } else if (item.pet) {
+      const healTxt = item.pet.healPer5s > 0 ? ` · +${item.pet.healPer5s} HP/5d` : '';
+      statsLine = `${item.pet.damage} DMG Auto · Magnet Relik ${item.pet.magnetRadius}m${healTxt}`;
     } else if (item.stats) {
       const parts = [];
       if (item.stats.maxHpBonus) parts.push(`+${item.stats.maxHpBonus} Max HP`);
@@ -837,13 +862,17 @@ function renderShopModal() {
 
     const swatchHtml = item.colors
       ? `<div class="shop-swatches"><span style="background:${item.colors.tunic}"></span><span style="background:${item.colors.tunicTrim}"></span><span style="background:${item.colors.cape}"></span></div>`
-      : '';
+      : (item.pet ? `<div class="shop-swatches"><span style="background:${item.pet.color}"></span></div>` : '');
+
+    const tagLabel = item.category === 'uniform' ? 'Seragam'
+      : (item.category === 'accessory' ? 'Aksesoris 3D'
+      : (item.category === 'pet' ? 'Monster Pet' : 'Senjata'));
 
     const card = document.createElement('div');
     card.className = `shop-card ${isEquipped ? 'equipped' : ''}`;
     card.innerHTML = `
       <div class="shop-card-top">
-        <span class="shop-card-tag">${item.category === 'uniform' ? 'Seragam' : item.category === 'accessory' ? 'Aksesoris 3D' : 'Senjata'}</span>
+        <span class="shop-card-tag">${tagLabel}</span>
         <span class="shop-card-price">${isOwned ? 'Dimiliki' : `${item.price} Koin`}</span>
       </div>
       ${swatchHtml}
@@ -2481,6 +2510,7 @@ function animate() {
     camera.lookAt(state.showcaseCamLook);
 
     skyEnv.update(dt, elapsed, localCharacter.root.position);
+    petCompanion.update(dt, localCharacter.root.position, state.showcaseYaw, false, null, null);
     particles.update(dt);
     renderer.render(scene, camera);
     return;
@@ -2540,8 +2570,47 @@ function animate() {
     },
     onMonsterDefeated: (info) => {
       socket.emit('monster_defeated', info);
+      updateObjectiveTracker();
     }
   });
+
+  // Update Monster Pet Companion (auto-attacks monsters, magnets Aether Relics, & heals!)
+  petCompanion.update(dt, controller.pos, controller.facingYaw, true, worldBuilder, combatManager, {
+    onMonsterDefeated: (info) => {
+      socket.emit('monster_defeated', info);
+      updateObjectiveTracker();
+    },
+    onPetHeal: (amount) => {
+      if (state.playerHp < state.playerMaxHp) {
+        state.playerHp = Math.min(state.playerMaxHp, state.playerHp + amount);
+        particles.burst(new THREE.Vector3(controller.pos.x, controller.pos.y + 1.3, controller.pos.z), {
+          count: 8,
+          color: 0x52ff9b,
+          speed: 2.2,
+          size: 0.28,
+          upward: 1.8,
+          life: 0.5
+        });
+        updateCombatHUD();
+      }
+    }
+  });
+
+  // Update Dramatic Boss Monster HP Bar HUD when a Boss is alive & nearby
+  const bossHud = document.getElementById('boss-hud');
+  if (bossHud) {
+    const activeBoss = combatManager.getActiveBoss();
+    if (activeBoss && controller.pos.distanceTo(activeBoss.pos) < 34) {
+      bossHud.classList.remove('hidden');
+      document.getElementById('boss-hud-name').textContent = activeBoss.spec.name;
+      document.getElementById('boss-hud-title').textContent = activeBoss.spec.title || 'Raja Monster';
+      document.getElementById('boss-hud-hp').textContent = `${Math.ceil(activeBoss.hp)} / ${activeBoss.maxHp}`;
+      const fill = document.getElementById('boss-hp-fill');
+      if (fill) fill.style.width = `${Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100))}%`;
+    } else {
+      bossHud.classList.add('hidden');
+    }
+  }
 
   // Update Hub NPCs & Floating Interaction Prompt
   const nearestNpc = npcManager.update(dt, elapsed, controller.pos);

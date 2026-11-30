@@ -241,6 +241,18 @@
     <span id="gm-announcement-text"></span>
   </div>
 
+  <!-- DRAMATIC BOSS MONSTER HP BAR (SHOWN ONLY NEAR A BOSS MONSTER!) -->
+  <div id="boss-hud" class="boss-hud hidden">
+    <div class="boss-hud-head">
+      <strong id="boss-hud-name">Titan Aether Korup</strong>
+      <span id="boss-hud-title">Raja Golem Langit</span>
+      <span id="boss-hud-hp" class="boss-hud-hp">340 / 340</span>
+    </div>
+    <div class="boss-hp-track">
+      <div id="boss-hp-fill" class="boss-hp-fill"></div>
+    </div>
+  </div>
+
   <!-- ACTIVE MISSION TRACKER -->
   <aside id="mission-tracker" class="mission-tracker hidden">
     <div class="tracker-head">
@@ -375,7 +387,8 @@
       <div class="shop-tabs" id="shop-tabs">
         <button type="button" class="shop-tab active" data-scat="uniform">Seragam</button>
         <button type="button" class="shop-tab" data-scat="accessory">Aksesoris 3D</button>
-        <button type="button" class="shop-tab" data-scat="weapon">Senjata Tempur</button>
+        <button type="button" class="shop-tab" data-scat="weapon">Senjata</button>
+        <button type="button" class="shop-tab" data-scat="pet">Monster Pet</button>
       </div>
       <div id="shop-items-grid" class="shop-grid"></div>
     </div>

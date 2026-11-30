@@ -361,6 +361,40 @@ const SHOP_CATALOG = [
     price: 460,
     backGear: 'twin_blades',
     combat: { kind: 'melee', damage: 52, range: 3.7, cooldown: 0.34, color: '#38ffe6' }
+  },
+
+  // === MONSTER PET PENDAMPING (HELPFUL MISSION PETS!) ===
+  {
+    id: 'pet_emerald_slime',
+    category: 'pet',
+    name: 'Puff Slime Zamrud',
+    description: 'Slime jinak pemula yang menembakkan percikan zamrud ke monster & menarik Relik di dekatmu.',
+    price: 0,
+    pet: { kind: 'slime', damage: 11, fireRate: 2.1, range: 11, magnetRadius: 3.2, healPer5s: 0, color: '#52ff9b' }
+  },
+  {
+    id: 'pet_wind_fox',
+    category: 'pet',
+    name: 'Rubah Angin Aether',
+    description: 'Rubah langit lincah penembak pusaran angin & magnet Relik Aether jarak lebar.',
+    price: 180,
+    pet: { kind: 'fox', damage: 17, fireRate: 1.75, range: 13, magnetRadius: 4.6, healPer5s: 0, color: '#72f7ff' }
+  },
+  {
+    id: 'pet_sky_dragon',
+    category: 'pet',
+    name: 'Naga Langit Mini',
+    description: 'Naga kristal berkepak yang menyemburkan bola api emas mematikan ke monster & Raja Monster!',
+    price: 300,
+    pet: { kind: 'dragon', damage: 26, fireRate: 1.45, range: 15, magnetRadius: 4.0, healPer5s: 0, color: '#ff9d3b' }
+  },
+  {
+    id: 'pet_astral_owl',
+    category: 'pet',
+    name: 'Burung Hantu Astral',
+    description: 'Pendamping bintang yang menembakkan sinar astral, menyedot Relik 5m, & memulihkan +5 HP berkala!',
+    price: 380,
+    pet: { kind: 'owl', damage: 21, fireRate: 1.6, range: 15, magnetRadius: 5.2, healPer5s: 5, color: '#c48aff' }
   }
 ];
 
@@ -920,14 +954,24 @@ class GameStore {
   _ensurePlayerShopFields(player) {
     let changed = false;
     if (!Array.isArray(player.ownedShopItems)) {
-      player.ownedShopItems = ['wpn_sky_blade'];
+      player.ownedShopItems = ['wpn_sky_blade', 'pet_emerald_slime'];
       changed = true;
-    } else if (player.ownedShopItems.indexOf('wpn_sky_blade') === -1) {
-      player.ownedShopItems.unshift('wpn_sky_blade');
-      changed = true;
+    } else {
+      if (player.ownedShopItems.indexOf('wpn_sky_blade') === -1) {
+        player.ownedShopItems.unshift('wpn_sky_blade');
+        changed = true;
+      }
+      if (player.ownedShopItems.indexOf('pet_emerald_slime') === -1) {
+        player.ownedShopItems.push('pet_emerald_slime');
+        changed = true;
+      }
     }
     if (player.equippedWeapon === undefined || !player.equippedWeapon) {
       player.equippedWeapon = 'wpn_sky_blade';
+      changed = true;
+    }
+    if (player.equippedPet === undefined) {
+      player.equippedPet = 'pet_emerald_slime';
       changed = true;
     }
     if (player.equippedUniform === undefined) {
@@ -982,6 +1026,7 @@ class GameStore {
     if (!itemId) {
       if (category === 'uniform') player.equippedUniform = null;
       else if (category === 'accessory') player.equippedAccessory = null;
+      else if (category === 'pet') player.equippedPet = null;
       else if (category === 'weapon') player.equippedWeapon = 'wpn_sky_blade';
       this.save();
       return { player };
@@ -1007,6 +1052,8 @@ class GameStore {
       }
     } else if (category === 'accessory') {
       player.equippedAccessory = item.id;
+    } else if (category === 'pet') {
+      player.equippedPet = item.id;
     } else if (category === 'weapon') {
       player.equippedWeapon = item.id;
       if (player.customAvatar && item.backGear) {
@@ -1019,8 +1066,8 @@ class GameStore {
     const player = this.getOrCreatePlayer(playerId);
     this._ensurePlayerShopFields(player);
     const mult = (this.db.serverConfig && this.db.serverConfig.rewardMultiplier) || 1;
-    const coinsEarned = Math.max(5, Math.min(200, Math.round((Number(baseCoins) || 20) * mult)));
-    const xpEarned = Math.max(5, Math.min(200, Math.round((Number(baseXp) || 15) * mult)));
+    const coinsEarned = Math.max(5, Math.min(480, Math.round((Number(baseCoins) || 20) * mult)));
+    const xpEarned = Math.max(5, Math.min(400, Math.round((Number(baseXp) || 15) * mult)));
     player.coins += coinsEarned;
     player.xp += xpEarned;
     player.level = 1 + Math.floor(player.xp / 250);
@@ -1044,10 +1091,11 @@ class GameStore {
         level: 1,
         equippedCostume: 'default_avatar',
         unlockedCostumes: ['default_avatar', 'skyward_pathfinder'],
-        ownedShopItems: ['wpn_sky_blade'],
+        ownedShopItems: ['wpn_sky_blade', 'pet_emerald_slime'],
         equippedUniform: null,
         equippedAccessory: null,
         equippedWeapon: 'wpn_sky_blade',
+        equippedPet: 'pet_emerald_slime',
         monstersDefeated: 0,
         completedMissions: {},
         history: [],

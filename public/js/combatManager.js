@@ -45,6 +45,38 @@ const MONSTER_SPECS = {
     rewardCoins: 48,
     rewardXp: 40,
     color: 0xff4c5b
+  },
+  boss_titan: {
+    name: 'Titan Aether Korup',
+    title: 'Raja Golem Langit',
+    isBoss: true,
+    maxHp: 340,
+    damage: 24,
+    speed: 2.8,
+    aggroRange: 18.0,
+    attackRange: 3.1,
+    attackCooldown: 1.75,
+    specialCooldown: 4.4,
+    radius: 1.9,
+    rewardCoins: 170,
+    rewardXp: 145,
+    color: 0xff3b52
+  },
+  boss_eclipse: {
+    name: 'Arch-Wraith Eclipse',
+    title: 'Raja Bayangan Astral',
+    isBoss: true,
+    maxHp: 280,
+    damage: 20,
+    speed: 3.8,
+    aggroRange: 20.0,
+    attackRange: 2.6,
+    attackCooldown: 1.5,
+    specialCooldown: 3.6,
+    radius: 1.65,
+    rewardCoins: 185,
+    rewardXp: 160,
+    color: 0x9b5cff
   }
 };
 
@@ -88,6 +120,8 @@ export class CombatManager {
     this.monsters = [];
     this.powerups = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.shockwaves = [];
     this.slashes = [];
     this.popups = [];
     this.isHubWorld = false;
@@ -100,8 +134,23 @@ export class CombatManager {
     this.monsters = [];
     this.powerups = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.shockwaves = [];
     this.slashes = [];
     this.popups = [];
+  }
+
+  getActiveBoss() {
+    return this.monsters.find((m) => m.spec.isBoss && m.alive) || null;
+  }
+
+  hasBossInWorld() {
+    return this.monsters.some((m) => m.spec.isBoss);
+  }
+
+  isBossDefeated() {
+    const bosses = this.monsters.filter((m) => m.spec.isBoss);
+    return bosses.length === 0 || bosses.every((b) => !b.alive);
   }
 
   spawnForWorld(world) {
@@ -144,6 +193,16 @@ export class CombatManager {
       }
 
       if (p.type === 'ancient_island' && minSpan >= 7) {
+        // Boss Arena on Goal Island if mission defines a Boss Monster!
+        if (world.boss && p.id === 'goal_isle') {
+          const bossKind = world.boss === 'eclipse' ? 'boss_eclipse' : 'boss_titan';
+          this._spawnMonster(bossKind, [p.pos[0], topY, p.pos[2] + 1.5], Math.min(7.5, minSpan * 0.34), false);
+          // Place twin combat Power-Ups right at the Boss Arena entrance!
+          this._spawnPowerUp('fury', [p.pos[0] - 5.2, topY + 0.85, p.pos[2] + minSpan * 0.36], true);
+          this._spawnPowerUp('shield', [p.pos[0] + 5.2, topY + 0.85, p.pos[2] + minSpan * 0.36], true);
+          continue;
+        }
+
         const kind = diff === 'Pemula'
           ? (mIdx % 2 === 0 ? 'slime' : 'wraith')
           : (diff === 'Mahir' ? (mIdx % 2 === 0 ? 'golem' : 'wraith') : (mIdx % 3 === 0 ? 'golem' : mIdx % 2 === 0 ? 'wraith' : 'slime'));
@@ -269,6 +328,70 @@ export class CombatManager {
       root.add(torso, head, chestCore, armL, armR, legL, legR, visor);
       root.userData.armL = armL;
       root.userData.armR = armR;
+
+      // Colossal Boss Monster Armor, Crown & Orbiting Ring Upgrades!
+      if (kind === 'boss_titan') {
+        const goldArmor = new THREE.MeshStandardMaterial({ color: 0xf0be48, roughness: 0.25, metalness: 0.85, emissive: 0x5c2b05, emissiveIntensity: 0.35 });
+        for (const sx of [-1, 1]) {
+          const pauldron = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.85, 5), goldArmor);
+          pauldron.position.set(sx * 0.88, 1.85, 0);
+          pauldron.rotation.z = sx * -0.5;
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 5), goldArmor);
+          horn.position.set(sx * 0.28, 2.38, 0.05);
+          horn.rotation.z = sx * -0.35;
+          root.add(pauldron, horn);
+        }
+        const bossRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.08, 8, 28), new THREE.MeshBasicMaterial({ color: 0xff465c }));
+        bossRing.rotation.x = Math.PI / 2;
+        bossRing.position.y = 0.22;
+        root.add(bossRing);
+        root.userData.bossRing = bossRing;
+        root.scale.setScalar(1.85);
+      }
+    }
+
+    if (kind === 'boss_eclipse') {
+      // Rebuild root cleanly as colossal Arch-Wraith Eclipse!
+      while (root.children.length > 0) root.remove(root.children[0]);
+      hitMaterials.length = 0;
+
+      const royalMat = addHitMat(new THREE.MeshStandardMaterial({
+        color: 0x1d1438,
+        emissive: 0x4b1d8c,
+        emissiveIntensity: 0.65,
+        roughness: 0.38,
+        metalness: 0.25
+      }));
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5cc62, roughness: 0.2, metalness: 0.88, emissive: 0x6b4708, emissiveIntensity: 0.3 });
+      const glowEye = new THREE.MeshBasicMaterial({ color: 0x52fff0 });
+
+      const cloak = new THREE.Mesh(new THREE.ConeGeometry(1.25, 3.2, 10), royalMat);
+      cloak.position.y = 2.05;
+      cloak.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 14, 12), royalMat);
+      head.position.y = 3.55;
+      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.09, 8, 20), goldMat);
+      crown.rotation.x = Math.PI / 2;
+      crown.position.y = 4.05;
+      for (let h = 0; h < 6; h++) {
+        const ang = (h / 6) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.55, 4), goldMat);
+        spike.position.set(Math.cos(ang) * 0.58, 4.35, Math.sin(ang) * 0.58);
+        root.add(spike);
+      }
+      for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), glowEye);
+        eye.position.set(sx * 0.26, 3.6, 0.56);
+        root.add(eye);
+      }
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.09, 8, 32), goldMat);
+      ring1.position.y = 2.45;
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.07, 8, 32), new THREE.MeshBasicMaterial({ color: 0x9b5cff }));
+      ring2.position.y = 2.45;
+      ring2.rotation.x = Math.PI / 3;
+      root.add(cloak, head, crown, ring1, ring2);
+      root.userData.animRing = ring1;
+      root.userData.animRing2 = ring2;
     }
 
     // Floating HP Bar & Name Sprite
@@ -278,8 +401,8 @@ export class CombatManager {
     const hpTex = new THREE.CanvasTexture(hpCanvas);
     hpTex.colorSpace = THREE.SRGBColorSpace;
     const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, transparent: true, depthTest: false }));
-    hpSprite.position.y = kind === 'golem' ? 2.8 : (kind === 'wraith' ? 2.6 : 1.75);
-    hpSprite.scale.set(2.35, 0.62, 1);
+    hpSprite.position.y = kind === 'boss_eclipse' ? 5.15 : (kind === 'boss_titan' ? 3.1 : (kind === 'golem' ? 2.8 : (kind === 'wraith' ? 2.6 : 1.75)));
+    hpSprite.scale.set(kind.startsWith('boss_') ? 2.6 : 2.35, kind.startsWith('boss_') ? 0.68 : 0.62, 1);
     root.add(hpSprite);
 
     const drawHp = (hp, maxHp) => {
@@ -337,8 +460,59 @@ export class CombatManager {
       canRespawn,
       respawnTimer: 0,
       hitFlash: 0,
-      attackCd: 0.6
+      attackCd: 0.6,
+      specialCd: spec.specialCooldown || 4.0
     });
+  }
+
+  /**
+   * Called by the Player's Monster Pet Companion to auto-fire a glowing bolt at the nearest enemy!
+   */
+  firePetBolt(petPos, range, damage, colorHex, onMonsterDefeated) {
+    let nearest = null;
+    let bestD = range;
+    for (const m of this.monsters) {
+      if (!m.alive) continue;
+      const d = petPos.distanceTo(m.pos);
+      if (d < bestD) {
+        bestD = d;
+        nearest = m;
+      }
+    }
+    if (!nearest) return null;
+
+    const targetCenter = new THREE.Vector3(nearest.pos.x, nearest.pos.y + (nearest.spec.isBoss ? 2.0 : 0.9), nearest.pos.z);
+    const dir = new THREE.Vector3().subVectors(targetCenter, petPos).normalize();
+    const col = new THREE.Color(colorHex || '#52ff9b');
+
+    const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: col }));
+    bolt.position.copy(petPos);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.textures.glow,
+        color: col,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    glow.scale.set(1.0, 1.0, 1);
+    bolt.add(glow);
+    this.group.add(bolt);
+
+    this.projectiles.push({
+      obj: bolt,
+      dir,
+      speed: 25,
+      damage,
+      splash: 0,
+      color: col,
+      colorHex: colorHex || '#52ff9b',
+      traveled: 0,
+      maxDist: range + 4,
+      onMonsterDefeated
+    });
+    return nearest;
   }
 
   _spawnPowerUp(kind, posArr, canRespawn) {
@@ -641,6 +815,7 @@ export class CombatManager {
       }
 
       if (m.attackCd > 0) m.attackCd -= safeDt;
+      if (m.specialCd > 0) m.specialCd -= safeDt;
       if (m.hitFlash > 0) {
         m.hitFlash -= safeDt;
         for (const hm of m.hitMaterials) {
@@ -686,6 +861,64 @@ export class CombatManager {
               callbacks.onPlayerHit(m.spec.damage, m.spec.name);
             }
           }
+
+          // Boss Special Attacks!
+          if (m.spec.isBoss && m.specialCd <= 0 && distPlayer < 17) {
+            m.specialCd = m.spec.specialCooldown || 4.0;
+            if (m.kind === 'boss_titan') {
+              // Ground Slam Expanding Shockwave Ring (jump over to dodge!)
+              const swMat = new THREE.MeshBasicMaterial({
+                color: 0xff4057,
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+              });
+              const swMesh = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.15, 32), swMat);
+              swMesh.rotation.x = -Math.PI / 2;
+              swMesh.position.set(m.pos.x, m.pos.y + 0.14, m.pos.z);
+              this.group.add(swMesh);
+              this.shockwaves.push({
+                obj: swMesh,
+                mat: swMat,
+                origin: m.pos.clone(),
+                radius: 1.0,
+                maxRadius: 8.8,
+                speed: 7.4,
+                hitPlayer: false,
+                damage: 20,
+                sourceName: m.spec.name
+              });
+              this.particles.burst(new THREE.Vector3(m.pos.x, m.pos.y + 0.5, m.pos.z), {
+                count: 24,
+                color: 0xff465c,
+                speed: 6.0,
+                size: 0.45,
+                upward: 2.5,
+                life: 0.6
+              });
+            } else if (m.kind === 'boss_eclipse') {
+              // 3-Way Shadow Orb Fan Volley!
+              const baseYaw = Math.atan2(playerPos.x - m.pos.x, playerPos.z - m.pos.z);
+              for (const offset of [-0.26, 0, 0.26]) {
+                const ang = baseYaw + offset;
+                const orb = new THREE.Mesh(
+                  new THREE.OctahedronGeometry(0.32, 1),
+                  new THREE.MeshBasicMaterial({ color: 0xb066ff })
+                );
+                orb.position.set(m.pos.x, m.pos.y + 2.0, m.pos.z);
+                this.group.add(orb);
+                this.enemyProjectiles.push({
+                  obj: orb,
+                  dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
+                  speed: 13.5,
+                  traveled: 0,
+                  maxDist: 20,
+                  damage: 16,
+                  sourceName: m.spec.name
+                });
+              }
+            }
+          }
         }
       }
 
@@ -725,14 +958,63 @@ export class CombatManager {
           m.obj.userData.animBody.scale.set(1.16 - hop * 0.14, 0.78 + hop * 0.24, 1.12 - hop * 0.12);
         }
         if (m.obj.userData.animCore) m.obj.userData.animCore.rotation.y += 2.5 * safeDt;
-      } else if (m.kind === 'wraith') {
-        m.obj.position.set(m.pos.x, m.pos.y + 0.3 + Math.sin(time * 3.2 + m.homePos.z) * 0.24, m.pos.z);
-        if (m.obj.userData.animRing) m.obj.userData.animRing.rotation.z += 3.2 * safeDt;
+      } else if (m.kind === 'wraith' || m.kind === 'boss_eclipse') {
+        m.obj.position.set(m.pos.x, m.pos.y + 0.35 + Math.sin(time * 3.0 + m.homePos.z) * 0.26, m.pos.z);
+        if (m.obj.userData.animRing) m.obj.userData.animRing.rotation.z += 2.8 * safeDt;
+        if (m.obj.userData.animRing2) m.obj.userData.animRing2.rotation.y -= 2.2 * safeDt;
       } else {
         m.obj.position.set(m.pos.x, m.pos.y, m.pos.z);
         const swing = Math.sin(time * (chasing ? 7.0 : 3.5)) * 0.42;
         if (m.obj.userData.armL) m.obj.userData.armL.rotation.x = swing;
         if (m.obj.userData.armR) m.obj.userData.armR.rotation.x = -swing;
+        if (m.obj.userData.bossRing) m.obj.userData.bossRing.rotation.z += 1.8 * safeDt;
+      }
+    }
+
+    // 2b. Update Boss Ground Shockwaves (jump over to dodge!)
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.radius += sw.speed * safeDt;
+      sw.obj.scale.setScalar(sw.radius);
+      sw.mat.opacity = Math.max(0, 1 - sw.radius / sw.maxRadius) * 0.9;
+
+      if (!sw.hitPlayer && playerPos) {
+        const horiz = Math.hypot(playerPos.x - sw.origin.x, playerPos.z - sw.origin.z);
+        const dy = playerPos.y - sw.origin.y;
+        if (Math.abs(horiz - sw.radius) < 0.75 && dy < 0.85 && dy > -1.0) {
+          sw.hitPlayer = true;
+          if (!(buffs && buffs.shield > 0) && callbacks.onPlayerHit) {
+            callbacks.onPlayerHit(sw.damage, sw.sourceName);
+          }
+        }
+      }
+      if (sw.radius >= sw.maxRadius) {
+        this.group.remove(sw.obj);
+        this.shockwaves.splice(i, 1);
+      }
+    }
+
+    // 2c. Update Boss Shadow Orbs
+    for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+      const ep = this.enemyProjectiles[i];
+      const step = ep.speed * safeDt;
+      ep.obj.position.addScaledVector(ep.dir, step);
+      ep.obj.rotation.y += 5 * safeDt;
+      ep.traveled += step;
+
+      let hit = false;
+      if (playerPos) {
+        const pCenter = new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z);
+        if (ep.obj.position.distanceTo(pCenter) < 0.95) {
+          hit = true;
+          if (!(buffs && buffs.shield > 0) && callbacks.onPlayerHit) {
+            callbacks.onPlayerHit(ep.damage, ep.sourceName);
+          }
+        }
+      }
+      if (hit || ep.traveled >= ep.maxDist) {
+        this.group.remove(ep.obj);
+        this.enemyProjectiles.splice(i, 1);
       }
     }
 
