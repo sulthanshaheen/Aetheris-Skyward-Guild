@@ -51,6 +51,8 @@ export class PlayerController {
     this.virtualZ = 0;
     this.virtualSprint = false;
     this.isDragging = false;
+    this.isTouchOrbiting = false;
+    this.camManualCooldown = 0;
     this.dragPointerId = null;
     this.lastMouse = { x: 0, y: 0 };
 
@@ -153,6 +155,7 @@ export class PlayerController {
         const t = e.changedTouches[0];
         if (!t) return;
         camTouchId = t.identifier;
+        this.isTouchOrbiting = true;
         this.lastMouse.x = t.clientX;
         this.lastMouse.y = t.clientY;
       },
@@ -170,12 +173,16 @@ export class PlayerController {
             const dy = t.clientY - this.lastMouse.y;
             this.lastMouse.x = t.clientX;
             this.lastMouse.y = t.clientY;
+            if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+              this.camManualCooldown = 1.35;
+            }
             this.camYaw -= dx * 0.0085;
             this.camPitch = Math.max(0.08, Math.min(1.18, this.camPitch + dy * 0.007));
             return;
           }
         }
         camTouchId = null;
+        this.isTouchOrbiting = false;
       },
       { passive: true }
     );
@@ -186,6 +193,7 @@ export class PlayerController {
         if (e.touches[i].identifier === camTouchId) return;
       }
       camTouchId = null;
+      this.isTouchOrbiting = false;
     };
     window.addEventListener('touchend', endCamTouch, { passive: true });
     window.addEventListener('touchcancel', endCamTouch, { passive: true });
@@ -217,6 +225,9 @@ export class PlayerController {
       this.lastMouse.x = e.clientX;
       this.lastMouse.y = e.clientY;
 
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        this.camManualCooldown = 1.35;
+      }
       this.camYaw -= dx * 0.0065;
       this.camPitch = Math.max(0.08, Math.min(1.18, this.camPitch + dy * 0.0055));
     });
@@ -241,9 +252,18 @@ export class PlayerController {
     }
 
     // Camera keyboard rotate (Q / E)
+    if (this.camManualCooldown > 0) {
+      this.camManualCooldown = Math.max(0, this.camManualCooldown - safeDt);
+    }
     if (this.inputEnabled && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
-      if (this.keys.has('KeyQ')) this.camYaw += 2.1 * safeDt;
-      if (this.keys.has('KeyE')) this.camYaw -= 2.1 * safeDt;
+      if (this.keys.has('KeyQ')) {
+        this.camYaw += 2.1 * safeDt;
+        this.camManualCooldown = 1.2;
+      }
+      if (this.keys.has('KeyE')) {
+        this.camYaw -= 2.1 * safeDt;
+        this.camManualCooldown = 1.2;
+      }
     }
 
     // Horizontal movement input (Keyboard + Mobile Virtual Joystick combined!)
@@ -280,6 +300,17 @@ export class PlayerController {
       const step = diff * (1 - Math.exp(-11.5 * safeDt));
       this.facingYaw += step;
       turnDelta = diff;
+
+      // Smart Auto-Follow Camera: smoothly swings behind the character's facing direction while moving!
+      // Pauses briefly when player manually drags camera or walks straight backward ('S' alone).
+      const isPureBackward = inZ < -0.35 && Math.abs(inX) < 0.2;
+      if (!this.isDragging && !this.isTouchOrbiting && this.camManualCooldown <= 0 && !isPureBackward) {
+        let camDiff = this.facingYaw - this.camYaw;
+        while (camDiff > Math.PI) camDiff -= Math.PI * 2;
+        while (camDiff < -Math.PI) camDiff += Math.PI * 2;
+        const followRate = Math.abs(inX) > 0.15 ? 2.85 : 2.1;
+        this.camYaw += camDiff * (1 - Math.exp(-followRate * safeDt));
+      }
     }
 
     const accel = this.grounded ? (targetSpeed > 0.1 ? 11.5 : 14.0) : 7.0;
