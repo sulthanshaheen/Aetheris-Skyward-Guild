@@ -7,6 +7,11 @@ primary_region = "sin"
 [env]
   NODE_ENV = "production"
   PORT = "8080"
+  DATA_DIR = "/data"
+
+[mounts]
+  source = "aetheris_data"
+  destination = "/data"
 
 [http_service]
   internal_port = 8080

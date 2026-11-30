@@ -1,5 +1,5 @@
 // Aetheris: Skyward Guild — Service Worker (PWA)
-const CACHE_NAME = 'aetheris-pwa-v3';
+const CACHE_NAME = 'aetheris-pwa-v30';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -11,8 +11,10 @@ const STATIC_ASSETS = [
   '/js/main.js',
   '/js/textures.js',
   '/js/skyEnvironment.js',
+  '/js/glbCharacterLoader.js',
   '/js/humanCharacter.js',
   '/js/worldBuilder.js',
+  '/js/combatManager.js',
   '/js/particles.js',
   '/js/playerController.js',
   '/js/npcManager.js',

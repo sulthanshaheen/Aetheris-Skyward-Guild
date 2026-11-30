@@ -1,13 +1,20 @@
 // Aetheris: Skyward Guild — Express REST API + Game Master Auth + Auto Random Mission Scheduler + Socket.IO Multiplayer
 const crypto = require('crypto');
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const express = require('express');
 const { Server } = require('socket.io');
 const { GameStore } = require('./store');
 
+const MODELS_DIR = path.join(__dirname, '..', 'public', 'models');
+const CONCEPTS_DIR = path.join(__dirname, '..', 'public', 'concepts');
+if (!fs.existsSync(MODELS_DIR)) fs.mkdirSync(MODELS_DIR, { recursive: true });
+if (!fs.existsSync(CONCEPTS_DIR)) fs.mkdirSync(CONCEPTS_DIR, { recursive: true });
+
 const PORT = Number(process.env.PORT) || 3000;
-const GM_SECRET = process.env.GM_SECRET || 'AETHERIS-GM-2026';
+const GM_USER = String(process.env.GM_USER || 'gamemaster').toLowerCase();
+const GM_SECRET = process.env.GM_SECRET || 'sulthanshaheen';
 
 const app = express();
 const server = http.createServer(app);
@@ -36,6 +43,116 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, online: countActivePlayers() });
 });
 
+function sanitizeAssetId(id) {
+  return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+}
+
+function isLocalOrGmRequest(req) {
+  const token = req.headers['x-gm-token'];
+  if (token && validGmTokens.has(token)) return true;
+  const host = String(req.hostname || req.headers.host || '');
+  const ip = String(req.ip || (req.connection && req.connection.remoteAddress) || '');
+  return host === 'localhost' || host === '127.0.0.1' || ip.indexOf('127.0.0.1') !== -1 || ip.indexOf('::1') !== -1;
+}
+
+// Lists installed custom 3D .glb character models + concept turnaround art (zero 404 console spam!)
+app.get('/api/models/manifest', (req, res) => {
+  const models = {};
+  const concepts = {};
+  try {
+    const files = fs.readdirSync(MODELS_DIR);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (f.endsWith('.glb') || f.endsWith('.gltf')) {
+        const id = f.replace(/\.(glb|gltf)$/i, '');
+        let meta = {};
+        const metaPath = path.join(MODELS_DIR, id + '.json');
+        if (fs.existsSync(metaPath)) {
+          try {
+            meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')) || {};
+          } catch (e) {}
+        }
+        const stat = fs.statSync(path.join(MODELS_DIR, f));
+        models[id] = {
+          url: '/models/' + f + '?v=' + Math.floor(stat.mtimeMs),
+          sizeBytes: stat.size,
+          yaw: typeof meta.yaw === 'number' ? meta.yaw : 0,
+          targetHeight: typeof meta.targetHeight === 'number' ? meta.targetHeight : 1.82,
+          celBoost: !!meta.celBoost
+        };
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const cfiles = fs.readdirSync(CONCEPTS_DIR);
+    for (let i = 0; i < cfiles.length; i++) {
+      const f = cfiles[i];
+      const m = f.match(/^([a-z0-9_]+)_(turnaround|showcase)\.(jpg|jpeg|png|webp)$/i);
+      if (m) {
+        const id = m[1];
+        const kind = m[2].toLowerCase();
+        if (!concepts[id]) concepts[id] = {};
+        concepts[id][kind] = '/concepts/' + f;
+      }
+    }
+  } catch (e) {}
+
+  res.json({ models, concepts });
+});
+
+app.post(
+  '/api/studio/upload-model/:avatarId',
+  express.raw({ type: ['application/octet-stream', 'model/gltf-binary'], limit: '35mb' }),
+  (req, res) => {
+    if (!isLocalOrGmRequest(req)) {
+      return res.status(403).json({ error: 'Upload model hanya diizinkan di mode lokal atau Game Master.' });
+    }
+    const id = sanitizeAssetId(req.params.avatarId);
+    if (!id) return res.status(400).json({ error: 'ID karakter tidak valid.' });
+    if (!req.body || !Buffer.isBuffer(req.body) || req.body.length < 16) {
+      return res.status(400).json({ error: 'File .glb kosong atau tidak valid.' });
+    }
+    // Validate GLB magic header ("glTF")
+    const magic = req.body.slice(0, 4).toString('ascii');
+    if (magic !== 'glTF') {
+      return res.status(400).json({ error: 'Format file harus binary glTF (.glb) yang valid.' });
+    }
+
+    const outPath = path.join(MODELS_DIR, id + '.glb');
+    fs.writeFileSync(outPath, req.body);
+
+    const meta = {
+      yaw: Number(req.query.yaw) || 0,
+      targetHeight: Math.min(2.6, Math.max(1.2, Number(req.query.targetHeight) || 1.82)),
+      celBoost: req.query.celBoost === '1' || req.query.celBoost === 'true',
+      updatedAt: new Date().toISOString()
+    };
+    fs.writeFileSync(path.join(MODELS_DIR, id + '.json'), JSON.stringify(meta, null, 2));
+
+    res.json({
+      ok: true,
+      id,
+      url: '/models/' + id + '.glb?v=' + Date.now(),
+      sizeBytes: req.body.length,
+      meta
+    });
+  }
+);
+
+app.delete('/api/studio/model/:avatarId', (req, res) => {
+  if (!isLocalOrGmRequest(req)) {
+    return res.status(403).json({ error: 'Akses ditolak.' });
+  }
+  const id = sanitizeAssetId(req.params.avatarId);
+  if (!id) return res.status(400).json({ error: 'ID tidak valid.' });
+  const glbPath = path.join(MODELS_DIR, id + '.glb');
+  const metaPath = path.join(MODELS_DIR, id + '.json');
+  if (fs.existsSync(glbPath)) fs.unlinkSync(glbPath);
+  if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+  res.json({ ok: true, id });
+});
+
 function requireGameMaster(req, res, next) {
   const token = req.headers['x-gm-token'];
   if (!token || !validGmTokens.has(token)) {
@@ -54,20 +171,98 @@ function broadcastRotationUpdate(reason, missionTitle) {
   });
 }
 
-// Automatic random mission scheduler tick (every 10 seconds)
+// Automatic random mission scheduler tick (every 3 seconds for crisp 1-minute rotations!)
 setInterval(() => {
   const rotated = store.checkAutoRotation();
   if (rotated) {
     console.log(`[Scheduler] Auto-rotated to Cycle #${rotated.rotation.cycleNumber}: ${rotated.activeMissions.map((m) => m.title).join(', ')}`);
     broadcastRotationUpdate('auto_rotated');
   }
-}, 10000);
+}, 3000);
 
-// ======================== PUBLIC PLAYER API ========================
+// ======================== PLAYER ACCOUNTS, SHOP & PUBLIC API ========================
+
+function issueGmTokenForPlayer(player) {
+  if (!player || !player.isGm) return null;
+  const gmToken = crypto.randomBytes(24).toString('hex');
+  validGmTokens.add(gmToken);
+  return gmToken;
+}
+
+app.post('/api/auth/register', (req, res) => {
+  try {
+    const username = req.body && req.body.username;
+    if (String(username || '').trim().toLowerCase() === GM_USER) {
+      return res.status(400).json({ error: 'Nama akun gamemaster dipesan khusus untuk Game Master.' });
+    }
+    const password = req.body && req.body.password;
+    const customAvatar = req.body && req.body.customAvatar;
+    const result = store.registerAccount(username, password, customAvatar);
+    res.json({ token: result.token, player: result.player, isGm: false });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const username = String((req.body && req.body.username) || '').trim();
+    const password = String((req.body && req.body.password) || '');
+
+    // Unified Game Master Login via normal login screen (gamemaster / sulthanshaheen)
+    if (username.toLowerCase() === GM_USER) {
+      if (password !== GM_SECRET && password !== 'AETHERIS-GM-2026') {
+        return res.status(401).json({ error: 'Kata sandi Game Master salah.' });
+      }
+      const gmRes = store.ensureGmPlayerAccount();
+      const gmToken = issueGmTokenForPlayer(gmRes.player);
+      return res.json({
+        token: gmRes.token,
+        gmToken,
+        isGm: true,
+        player: gmRes.player,
+        gmData: {
+          pool: store.listAllPoolMissions(),
+          rotation: store.getRotationInfo(),
+          serverConfig: store.getServerConfig(),
+          stats: store.getStats(),
+          onlinePlayers: getOnlinePlayerList()
+        }
+      });
+    }
+
+    const result = store.loginAccount(username, password);
+    res.json({ token: result.token, player: result.player, isGm: !!result.player.isGm });
+  } catch (err) {
+    res.status(401).json({ error: err.message });
+  }
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const token = req.headers['x-auth-token'];
+  const player = store.getSessionPlayer(token);
+  if (!player) {
+    return res.status(401).json({ error: 'Sesi tidak aktif.' });
+  }
+  const gmToken = issueGmTokenForPlayer(player);
+  res.json({ player, isGm: !!player.isGm, gmToken });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = req.headers['x-auth-token'];
+  store.logoutSession(token);
+  res.json({ ok: true });
+});
 
 app.get('/api/bootstrap', (req, res) => {
-  const player = store.getOrCreatePlayer(req.query.playerId, req.query.username, req.query.avatarId);
+  const token = req.headers['x-auth-token'];
+  const sessionPlayer = store.getSessionPlayer(token);
+  const player = sessionPlayer || (req.query.playerId ? store.getOrCreatePlayer(req.query.playerId, req.query.username, req.query.avatarId) : null);
+  const gmToken = sessionPlayer && sessionPlayer.isGm ? issueGmTokenForPlayer(sessionPlayer) : null;
   res.json({
+    authenticated: !!sessionPlayer,
+    isGm: !!(sessionPlayer && sessionPlayer.isGm),
+    gmToken,
     player,
     hub: store.getHub(),
     missions: store.getActiveMissions(),
@@ -75,8 +270,37 @@ app.get('/api/bootstrap', (req, res) => {
     serverConfig: store.getServerConfig(),
     avatars: store.getAvatars(),
     costumes: store.getCostumes(),
+    shop: store.getShopCatalog(),
     leaderboard: store.getLeaderboard()
   });
+});
+
+app.get('/api/shop/catalog', (req, res) => {
+  res.json({ shop: store.getShopCatalog() });
+});
+
+app.post('/api/shop/buy', (req, res) => {
+  try {
+    const token = req.headers['x-auth-token'];
+    const sessionPlayer = store.getSessionPlayer(token);
+    if (!sessionPlayer) return res.status(401).json({ error: 'Silakan masuk akun terlebih dahulu.' });
+    const result = store.buyShopItem(sessionPlayer.id, req.body && req.body.itemId);
+    res.json({ player: result.player, item: result.item });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/shop/equip', (req, res) => {
+  try {
+    const token = req.headers['x-auth-token'];
+    const sessionPlayer = store.getSessionPlayer(token);
+    if (!sessionPlayer) return res.status(401).json({ error: 'Silakan masuk akun terlebih dahulu.' });
+    const result = store.equipShopItem(sessionPlayer.id, req.body && req.body.category, req.body && req.body.itemId);
+    res.json({ player: result.player, item: result.item || null });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.get('/api/missions', (req, res) => {
@@ -93,15 +317,29 @@ app.get('/api/missions/:id', (req, res) => {
 });
 
 app.post('/api/player/:id/profile', (req, res) => {
-  const username = req.body && req.body.username;
+  const token = req.headers['x-auth-token'];
+  const sessionPlayer = store.getSessionPlayer(token);
+  const targetId = sessionPlayer ? sessionPlayer.id : req.params.id;
+  const username = sessionPlayer ? sessionPlayer.username : (req.body && req.body.username);
   const avatarId = req.body && req.body.avatarId;
-  const player = store.getOrCreatePlayer(req.params.id, username, avatarId);
+  const customAvatar = req.body && req.body.customAvatar;
+  const player = store.getOrCreatePlayer(targetId, username, avatarId, customAvatar);
   res.json({ player });
+});
+
+app.get('/api/player/:id/history', (req, res) => {
+  const token = req.headers['x-auth-token'];
+  const sessionPlayer = store.getSessionPlayer(token);
+  const targetId = sessionPlayer ? sessionPlayer.id : req.params.id;
+  res.json(store.getPlayerHistory(targetId));
 });
 
 app.post('/api/player/:id/costume', (req, res) => {
   try {
-    const player = store.equipOrBuyCostume(req.params.id, req.body && req.body.costumeId);
+    const token = req.headers['x-auth-token'];
+    const sessionPlayer = store.getSessionPlayer(token);
+    const targetId = sessionPlayer ? sessionPlayer.id : req.params.id;
+    const player = store.equipOrBuyCostume(targetId, req.body && req.body.costumeId);
     res.json({ player });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -137,7 +375,7 @@ function getOnlinePlayerList() {
 
 app.post('/api/gm/login', (req, res) => {
   const secret = String((req.body && req.body.secret) || '').trim();
-  if (secret !== GM_SECRET) {
+  if (secret !== GM_SECRET && secret !== 'AETHERIS-GM-2026') {
     return res.status(401).json({ error: 'Kata sandi Game Master salah!' });
   }
   const token = crypto.randomBytes(24).toString('hex');
@@ -388,7 +626,12 @@ io.on('connection', (socket) => {
     const world = store.getMission(roomId);
     if (!world) return;
 
-    const p = store.getOrCreatePlayer(payload && payload.playerId, payload && payload.username, payload && payload.avatarId);
+    const p = store.getOrCreatePlayer(
+      payload && payload.playerId,
+      payload && payload.username,
+      payload && payload.avatarId,
+      payload && payload.customAvatar
+    );
 
     // Evict any stale ghost socket with the same playerId (e.g., quick tab reload)
     for (const [rId, rMap] of Array.from(rooms.entries())) {
@@ -407,6 +650,7 @@ io.on('connection', (socket) => {
       playerId: p.id,
       username: p.username,
       avatarId: p.avatarId || 'kael_pathfinder',
+      customAvatar: p.customAvatar || null,
       costumeId: p.equippedCostume,
       pos: world.spawn.slice(),
       rotY: 0,
@@ -449,6 +693,9 @@ io.on('connection', (socket) => {
     if (typeof state.speed === 'number') playerMeta.speed = state.speed;
     if (typeof state.costumeId === 'string') playerMeta.costumeId = state.costumeId;
     if (typeof state.avatarId === 'string') playerMeta.avatarId = state.avatarId;
+    if (state.customAvatar && typeof state.customAvatar === 'object') {
+      playerMeta.customAvatar = store._sanitizeCustomAvatar(state.customAvatar);
+    }
     if (typeof state.username === 'string') playerMeta.username = state.username.slice(0, 24);
 
     socket.to(currentRoom).emit('player_moved', {
@@ -458,6 +705,7 @@ io.on('connection', (socket) => {
       anim: playerMeta.anim,
       speed: playerMeta.speed,
       avatarId: playerMeta.avatarId,
+      customAvatar: playerMeta.customAvatar,
       costumeId: playerMeta.costumeId,
       username: playerMeta.username
     });
@@ -509,6 +757,18 @@ io.on('connection', (socket) => {
       system: true,
       text: `${info.emoji} ${playerMeta.username} ${info.verb}`
     });
+  });
+
+  socket.on('monster_defeated', (payload) => {
+    if (!currentRoom || !payload || !playerMeta.playerId) return;
+    try {
+      const result = store.recordMonsterDefeat(
+        playerMeta.playerId,
+        payload.rewardCoins || 20,
+        payload.rewardXp || 15
+      );
+      socket.emit('monster_reward_ack', Object.assign({ monsterName: payload.monsterName || 'Monster' }, result));
+    } catch (err) {}
   });
 
   socket.on('complete_mission', (payload) => {

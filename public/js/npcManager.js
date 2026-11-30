@@ -20,6 +20,8 @@ const HUB_NPCS = [
       accessory: 'knight_pauldrons',
       bodyType: 'athletic',
       capeStyle: 'long',
+      backGear: 'elder_staff',
+      isElder: true,
       colors: {
         tunic: '#1c4478',
         tunicTrim: '#f5c74c',
@@ -53,6 +55,7 @@ const HUB_NPCS = [
       accessory: 'goggles',
       bodyType: 'slim',
       capeStyle: 'scarf',
+      backGear: 'wind_bow',
       colors: {
         tunic: '#1e8569',
         tunicTrim: '#f2cc5c',

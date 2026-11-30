@@ -8,8 +8,34 @@ export function isMobileDevice() {
   return (
     (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
     navigator.maxTouchPoints > 0 ||
-    window.innerWidth <= 900
+    Math.min(window.innerWidth, window.innerHeight) <= 560
   );
+}
+
+export function isPortraitPhone() {
+  const shortSide = Math.min(window.innerWidth, window.innerHeight);
+  return isMobileDevice() && shortSide <= 600 && window.innerHeight > window.innerWidth;
+}
+
+/**
+ * Attempts to lock mobile screens into Fullscreen Landscape mode (Android Chrome / PWA / Edge).
+ * Gracefully falls back to physical-rotation prompt on iOS Safari where orientation lock is OS-managed.
+ */
+export async function requestLandscapeMode() {
+  if (!isMobileDevice()) return false;
+  try {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && docEl.requestFullscreen) {
+      await docEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
+  } catch (e) {}
+  try {
+    if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+      await window.screen.orientation.lock('landscape');
+      return true;
+    }
+  } catch (e) {}
+  return false;
 }
 
 export class MobileControls {

@@ -1,27 +1,50 @@
 import * as THREE from 'three';
 import { createProceduralTextures } from './textures.js';
 import { SkyEnvironment } from './skyEnvironment.js';
-import { HumanCharacter } from './humanCharacter.js';
+import { HumanCharacter, DEFAULT_CUSTOM_AVATAR, CUSTOMIZATION_CATALOG, normalizeAvatarConfig } from './humanCharacter.js';
 import { WorldBuilder } from './worldBuilder.js';
 import { ParticleSystem } from './particles.js';
 import { PlayerController } from './playerController.js';
 import { NpcManager } from './npcManager.js';
 import { AudioManager } from './audioManager.js';
 import { GmMapEditor } from './gmMapEditor.js';
-import { MobileControls, isMobileDevice } from './mobileControls.js';
+import { MobileControls, isMobileDevice, isPortraitPhone, requestLandscapeMode } from './mobileControls.js';
+import { CombatManager, POWERUP_SPECS } from './combatManager.js';
 
 // ======================== STATE ========================
 
+function loadSavedCustomAvatar() {
+  try {
+    const raw = localStorage.getItem('aetheris_custom_avatar');
+    if (raw) return normalizeAvatarConfig(JSON.parse(raw));
+  } catch (e) {}
+  return normalizeAvatarConfig(DEFAULT_CUSTOM_AVATAR);
+}
+
 const state = {
+  authToken: localStorage.getItem('aetheris_auth_token') || null,
+  isAuthenticated: false,
+  isGm: false,
+  authMode: 'login',
   playerId: localStorage.getItem('aetheris_player_id') || 'pf-' + Math.random().toString(36).slice(2, 10),
   username: localStorage.getItem('aetheris_username') || '',
   selectedAvatarId: localStorage.getItem('aetheris_avatar_id') || 'kael_pathfinder',
+  customAvatar: loadSavedCustomAvatar(),
+  creatorTab: 'base',
+  shopCategory: 'uniform',
+  focusedTraitKey: 'gender',
+  showcaseAnim: 'idle',
+  showcaseCamMode: 'full',
   hasEnteredGame: false,
-  showcaseYaw: 0.35,
+  showcaseYaw: 0.18,
+  showcaseTargetYaw: 0.18,
+  showcaseCamPos: new THREE.Vector3(0.68, 2.72, 12.95),
+  showcaseCamLook: new THREE.Vector3(0.68, 2.52, 10),
   gmToken: sessionStorage.getItem('aetheris_gm_token') || null,
   player: null,
   avatars: [],
   costumes: [],
+  shopCatalog: [],
   missions: [],
   gmPool: [],
   gmStats: null,
@@ -36,9 +59,21 @@ const state = {
   missionClearedThisRun: false,
   portalCooldown: 0,
   nearbyNpc: null,
-  dialogOpen: false
+  dialogOpen: false,
+  playerHp: 100,
+  playerMaxHp: 100,
+  bonusDamage: 0,
+  speedBonus: 0,
+  attackCooldown: 0,
+  activeBuffs: { fury: 0, shield: 0, haste: 0 }
 };
 localStorage.setItem('aetheris_player_id', state.playerId);
+
+function authHeaders(extra = {}) {
+  const h = Object.assign({}, extra);
+  if (state.authToken) h['X-Auth-Token'] = state.authToken;
+  return h;
+}
 
 const remotePlayers = new Map(); // socketId -> { character, targetPos, targetRotY, anim, speed, costumeId }
 
@@ -59,10 +94,12 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 
 const textures = createProceduralTextures();
 HumanCharacter.setSharedTextures(textures);
+HumanCharacter.setActiveCamera(camera);
 const audio = new AudioManager();
 const skyEnv = new SkyEnvironment(scene, textures, renderer);
 const particles = new ParticleSystem(scene, textures.glow);
 const worldBuilder = new WorldBuilder(scene, textures);
+const combatManager = new CombatManager(scene, textures, particles, audio);
 const npcManager = new NpcManager(scene);
 const localCharacter = new HumanCharacter();
 const controller = new PlayerController(localCharacter, camera, canvas, textures.shadow, particles, audio);
@@ -72,11 +109,32 @@ const mobileControls = new MobileControls(controller);
 // Expose renderer & scene for lighting/PBR verification probes
 Object.assign(window, { renderer, scene });
 
-window.addEventListener('resize', () => {
+function syncMobileOrientation() {
+  const overlay = document.getElementById('rotate-overlay');
+  if (!overlay) return;
+  const shouldPrompt = isPortraitPhone();
+  overlay.classList.toggle('hidden', !shouldPrompt);
+  if (state.hasEnteredGame) {
+    controller.inputEnabled = !shouldPrompt;
+  }
+}
+
+function handleViewportResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  syncMobileOrientation();
+}
+
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleViewportResize, 120);
 });
+if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+  window.screen.orientation.addEventListener('change', () => {
+    setTimeout(handleViewportResize, 120);
+  });
+}
 
 // ======================== SOCKET.IO MULTIPLAYER ========================
 
@@ -102,13 +160,14 @@ function clearRemotePlayers() {
 function addOrUpdateRemotePlayer(p) {
   if (!p || p.socketId === socket.id) return;
   let rp = remotePlayers.get(p.socketId);
-  const avatarPreset = getAvatarPreset(p.avatarId);
+  const avatarConfig = p.customAvatar ? normalizeAvatarConfig(p.customAvatar) : getAvatarPreset(p.avatarId);
+  const avatarSig = JSON.stringify(avatarConfig || {});
   const overrideColors = getCostumeColors(p.costumeId);
 
   if (!rp) {
     const ch = new HumanCharacter({
       username: p.username || 'Pathfinder',
-      avatar: avatarPreset,
+      avatar: avatarConfig,
       colors: overrideColors
     });
     ch.root.position.set(...(p.pos || [0, 3, 0]));
@@ -120,7 +179,8 @@ function addOrUpdateRemotePlayer(p) {
       anim: p.anim || 'idle',
       speed: p.speed || 0,
       username: p.username || 'Pathfinder',
-      avatarId: p.avatarId || (avatarPreset && avatarPreset.id),
+      avatarId: p.avatarId || 'kael_custom',
+      avatarSig,
       costumeId: p.costumeId
     };
     remotePlayers.set(p.socketId, rp);
@@ -134,22 +194,22 @@ function addOrUpdateRemotePlayer(p) {
       rp.username = p.username;
       tagNeedsUpdate = true;
     }
-    if (p.avatarId && p.avatarId !== rp.avatarId) {
-      rp.avatarId = p.avatarId;
+    if (avatarSig !== rp.avatarSig) {
+      rp.avatarSig = avatarSig;
+      rp.avatarId = p.avatarId || 'kael_custom';
       rp.costumeId = p.costumeId;
-      rp.character.setAvatar(getAvatarPreset(p.avatarId), getCostumeColors(p.costumeId));
+      rp.character.setAvatar(avatarConfig, overrideColors);
       tagNeedsUpdate = true;
     } else if (p.costumeId !== undefined && p.costumeId !== rp.costumeId) {
       rp.costumeId = p.costumeId;
       if (p.costumeId === 'default_avatar') {
-        rp.character.setAvatar(getAvatarPreset(rp.avatarId), null);
+        rp.character.setAvatar(avatarConfig, null);
       } else {
-        rp.character.applyCostume(getCostumeColors(p.costumeId));
+        rp.character.applyCostume(overrideColors);
       }
     }
     if (tagNeedsUpdate) {
-      const av = getAvatarPreset(rp.avatarId);
-      rp.character.setNametag(rp.username, av && av.name, av && av.role);
+      rp.character.setNametag(rp.username, avatarConfig && avatarConfig.name, avatarConfig && avatarConfig.role);
     }
   }
 }
@@ -202,7 +262,8 @@ document.addEventListener('visibilitychange', () => {
       roomId: state.currentWorld.id,
       playerId: state.playerId,
       username: state.username,
-      avatarId: state.selectedAvatarId
+      avatarId: state.selectedAvatarId,
+      customAvatar: state.customAvatar
     });
   }
 });
@@ -251,13 +312,13 @@ socket.on('missions_updated', ({ reason, missionTitle, missions, rotation, hub }
     worldBuilder.build(hub);
   }
 
-  let text = 'Jadwal Misi Guild baru saja diperbarui!';
+  let text = 'Jadwal misi Guild diperbarui.';
   if (reason === 'auto_rotated' || reason === 'gm_rotated') {
-    text = `🎲 Rotasi Acak Siklus #${rotation ? rotation.cycleNumber : ''}! Misi baru telah muncul di Portal Hub!`;
+    text = `Siklus #${rotation ? rotation.cycleNumber : ''}: misi baru telah dibuka di Teras Portal.`;
   } else if (reason === 'gm_added' && missionTitle) {
-    text = `🛡️ Game Master menambahkan misi "${missionTitle}" ke Guild!`;
+    text = `Misi baru "${missionTitle}" telah ditambahkan ke Guild.`;
   } else if (reason === 'schedule_updated') {
-    text = '⏳ Jadwal rotasi acak diperbarui oleh Game Master.';
+    text = 'Jadwal rotasi misi telah diperbarui.';
   }
   showToast(text, 'gold');
 });
@@ -266,8 +327,17 @@ socket.on('mission_completed_ack', (res) => {
   state.player = res.player;
   audio.playVictory();
   updateProfileHUD();
-  renderWardrobe();
+  syncLobbyAuthUI();
   showVictoryModal(res);
+});
+
+socket.on('monster_reward_ack', (res) => {
+  if (res && res.player) {
+    state.player = res.player;
+    updateProfileHUD();
+    syncLobbyAuthUI();
+    showToast(`${res.monsterName || 'Monster'} dikalahkan · +${res.coinsEarned} Koin, +${res.xpEarned} XP`, 'gold');
+  }
 });
 
 let gmAnnTimer = null;
@@ -306,7 +376,8 @@ function joinRoom(roomId) {
     roomId,
     playerId: state.playerId,
     username: state.username,
-    avatarId: state.selectedAvatarId
+    avatarId: state.selectedAvatarId,
+    customAvatar: state.customAvatar
   });
 }
 
@@ -319,9 +390,11 @@ function loadWorldIntoScene(world) {
   skyEnv.applyTheme(world.environment);
   audio.setWorldTheme(world.environment && world.environment.theme);
   worldBuilder.build(world);
+  combatManager.spawnForWorld(world);
   npcManager.spawnForWorld(world.id);
   closeNpcDialog();
   controller.setSpawn(world.spawn || [0, 3, 0], world.environment && world.environment.gravity);
+  recalcPlayerStats(true);
 
   // Determine required relic count from mission objectives
   const collectObj = (world.objectives || []).find((o) => o.type === 'collect');
@@ -441,16 +514,22 @@ function checkWorldInteractions() {
 // ======================== UI RENDERERS ========================
 
 function updateOnlineCounter(count) {
-  document.getElementById('hud-online').textContent = `${count} Online`;
+  const onlineEl = document.getElementById('hud-online');
+  if (onlineEl) {
+    const span = onlineEl.querySelector('span');
+    if (span) span.textContent = String(count);
+    else onlineEl.textContent = `${count}`;
+  }
   const statOnline = document.getElementById('gm-stat-online');
   if (statOnline) statOnline.textContent = String(count);
 }
 
 function updateEventBadge() {
   const pill = document.getElementById('hud-event-pill');
+  if (!pill) return;
   const mult = (state.serverConfig && state.serverConfig.rewardMultiplier) || 1;
   if (mult > 1 && state.hasEnteredGame) {
-    const label = state.serverConfig.eventBanner ? `⚡ ${mult}x ${state.serverConfig.eventBanner}` : `⚡ ${mult}x BONUS`;
+    const label = state.serverConfig.eventBanner ? `${mult}x ${state.serverConfig.eventBanner}` : `${mult}x Bonus`;
     pill.textContent = label;
     pill.classList.remove('hidden');
   } else {
@@ -460,67 +539,773 @@ function updateEventBadge() {
   if (statMult) statMult.textContent = `${mult}x`;
 }
 
+function showScreen(screenName) {
+  const authEl = document.getElementById('auth-screen');
+  const lobbyEl = document.getElementById('entry-screen');
+  const hudEl = document.getElementById('hud-top');
+  const chatEl = document.getElementById('chat-panel');
+  const emoteEl = document.getElementById('emote-bar');
+  const hintEl = document.getElementById('controls-hint');
+  const atkEl = document.getElementById('btn-combat-attack');
+
+  if (authEl) authEl.classList.toggle('hidden', screenName !== 'auth');
+  if (lobbyEl) lobbyEl.classList.toggle('hidden', screenName !== 'lobby');
+
+  const inGame = screenName === 'game';
+  if (hudEl) hudEl.classList.toggle('hidden', !inGame);
+  if (chatEl) chatEl.classList.toggle('hidden', !inGame);
+  if (emoteEl) emoteEl.classList.toggle('hidden', !inGame);
+  if (hintEl) hintEl.classList.toggle('hidden', !inGame);
+  if (atkEl) atkEl.classList.toggle('hidden', !inGame);
+  if (!inGame) {
+    document.getElementById('mission-tracker').classList.add('hidden');
+    document.getElementById('npc-prompt').classList.add('hidden');
+    mobileControls.hide();
+  } else {
+    if (isMobileDevice() && chatEl) chatEl.classList.add('mobile-collapsed');
+    mobileControls.show();
+  }
+}
+
+function getEquippedWeaponItem() {
+  const wId = (state.player && state.player.equippedWeapon) || 'wpn_sky_blade';
+  return state.shopCatalog.find((x) => x.id === wId)
+    || state.shopCatalog.find((x) => x.category === 'weapon')
+    || { id: 'wpn_sky_blade', name: 'Pedang Langit', combat: { kind: 'melee', damage: 24, range: 3.4, cooldown: 0.42, color: '#52fff0' } };
+}
+
+function recalcPlayerStats(resetHp = false) {
+  let maxHp = 100;
+  let dmgBonus = 0;
+  let spdBonus = 0;
+
+  if (state.player) {
+    const uni = state.shopCatalog.find((x) => x.id === state.player.equippedUniform);
+    const acc = state.shopCatalog.find((x) => x.id === state.player.equippedAccessory);
+    if (uni && uni.stats) {
+      maxHp += uni.stats.maxHpBonus || 0;
+      dmgBonus += uni.stats.damageBonus || 0;
+      spdBonus += uni.stats.speedBonus || 0;
+    }
+    if (acc && acc.stats) {
+      maxHp += acc.stats.maxHpBonus || 0;
+      dmgBonus += acc.stats.damageBonus || 0;
+      spdBonus += acc.stats.speedBonus || 0;
+    }
+    localCharacter.setShopAccessory(state.player.equippedAccessory || null);
+  }
+
+  state.playerMaxHp = maxHp;
+  state.bonusDamage = dmgBonus;
+  state.speedBonus = spdBonus;
+  if (resetHp || state.playerHp > maxHp || state.playerHp <= 0) {
+    state.playerHp = maxHp;
+  }
+
+  const wpn = getEquippedWeaponItem();
+  const wNameEl = document.getElementById('hud-weapon-name');
+  if (wNameEl && wpn) wNameEl.textContent = wpn.name;
+  updateCombatHUD();
+}
+
+function updateCombatHUD() {
+  const fill = document.getElementById('hud-hp-fill');
+  const txt = document.getElementById('hud-hp-text');
+  const frac = Math.max(0, Math.min(1, state.playerHp / Math.max(1, state.playerMaxHp)));
+  if (fill) {
+    fill.style.width = `${Math.round(frac * 100)}%`;
+    fill.classList.toggle('low', frac < 0.35);
+  }
+  if (txt) {
+    txt.textContent = `${Math.ceil(state.playerHp)} / ${state.playerMaxHp} HP`;
+  }
+
+  const buffsRow = document.getElementById('hud-buffs-row');
+  if (buffsRow) {
+    let html = '';
+    for (const key of ['fury', 'shield', 'haste']) {
+      const rem = state.activeBuffs[key] || 0;
+      if (rem > 0) {
+        const sp = POWERUP_SPECS[key];
+        html += `<span class="buff-chip" style="border-color:${sp.hex};color:${sp.hex}">${sp.shortLabel} · ${Math.ceil(rem)}d</span>`;
+      }
+    }
+    buffsRow.innerHTML = html;
+  }
+}
+
+function performPlayerAttack() {
+  if (!state.hasEnteredGame || state.dialogOpen) return;
+  if (state.attackCooldown > 0) return;
+
+  const wpn = getEquippedWeaponItem();
+  const baseCd = (wpn && wpn.combat && wpn.combat.cooldown) || 0.44;
+  const cdMult = state.activeBuffs.haste > 0 ? 0.72 : 1.0;
+  state.attackCooldown = baseCd * cdMult;
+
+  const btn = document.getElementById('btn-combat-attack');
+  if (btn) {
+    btn.classList.add('cooldown');
+    setTimeout(() => btn.classList.remove('cooldown'), Math.round(state.attackCooldown * 1000));
+  }
+
+  const animType = combatManager.performAttack(
+    controller.pos,
+    controller.facingYaw,
+    wpn,
+    state.bonusDamage,
+    state.activeBuffs,
+    (info) => {
+      socket.emit('monster_defeated', info);
+    }
+  );
+  controller.playAttackAnim(animType, 0.36);
+}
+
 function updateProfileHUD() {
   if (!state.player) return;
   document.getElementById('hud-username').textContent = state.player.username;
   document.getElementById('hud-level').textContent = `Lv.${state.player.level}`;
   document.getElementById('hud-coins').textContent = state.player.coins;
-  state.selectedAvatarId = state.player.avatarId || state.selectedAvatarId;
-  const preset = getAvatarPreset(state.selectedAvatarId);
+  if (state.player.customAvatar) {
+    state.customAvatar = normalizeAvatarConfig(state.player.customAvatar);
+    localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
+  }
   const override = getCostumeColors(state.player.equippedCostume);
-  localCharacter.setAvatar(preset, override);
+  localCharacter.setAvatar(state.customAvatar, override);
+  recalcPlayerStats(false);
   if (state.hasEnteredGame) {
-    localCharacter.setNametag(state.player.username, preset && preset.name, preset && preset.role);
+    const outfitLabel = (CUSTOMIZATION_CATALOG.outfitStyles.find((o) => o.id === state.customAvatar.outfitStyle) || {}).label || 'Petualang';
+    localCharacter.setNametag(state.player.username, 'Petualang', outfitLabel);
   }
 }
 
-function renderAvatarCards(containerId, activeId, onSelect) {
-  const grid = document.getElementById(containerId);
+function syncLobbyAuthUI() {
+  const hintEl = document.getElementById('auth-mode-hint');
+  const authBtn = document.getElementById('btn-auth-submit');
+  const nameEl = document.getElementById('spotlight-name');
+  const btnLobbyGm = document.getElementById('btn-lobby-gm');
+  const btnHudGm = document.getElementById('btn-hud-gm');
+
+  const isReg = state.authMode === 'register';
+  if (hintEl) {
+    hintEl.textContent = isReg
+      ? 'Buat akun baru agar karakter, perlengkapan, dan riwayat misimu tersimpan di server.'
+      : 'Masuk untuk memuat karakter, koin, perlengkapan, dan riwayat misimu dari server.';
+  }
+  if (authBtn) authBtn.textContent = isReg ? 'Daftar & Lanjut ke Karakter' : 'Masuk ke Lobi';
+  document.querySelectorAll('.auth-mode-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.authmode === state.authMode);
+  });
+
+  if (btnLobbyGm) btnLobbyGm.classList.toggle('hidden', !state.isGm);
+  if (btnHudGm) btnHudGm.classList.toggle('hidden', !state.isGm);
+
+  if (state.isAuthenticated && state.player) {
+    const clears = Object.keys(state.player.completedMissions || {}).length;
+    const acctNameEl = document.getElementById('lobby-acct-name');
+    const acctLvlEl = document.getElementById('lobby-acct-level');
+    const acctMetaEl = document.getElementById('lobby-acct-meta');
+    if (acctNameEl) acctNameEl.textContent = state.player.username;
+    if (acctLvlEl) acctLvlEl.textContent = state.isGm ? `GM · Lv.${state.player.level || 1}` : `Lv.${state.player.level || 1}`;
+    if (acctMetaEl) acctMetaEl.textContent = `${clears} Misi · ${state.player.coins || 0} Koin`;
+    if (nameEl) nameEl.textContent = state.player.username;
+  }
+}
+
+async function performAuthFormSubmit() {
+  const userIn = document.getElementById('auth-username');
+  const passIn = document.getElementById('auth-password');
+  const errEl = document.getElementById('auth-error');
+  if (errEl) errEl.classList.add('hidden');
+
+  const username = (userIn && userIn.value.trim()) || '';
+  const password = (passIn && passIn.value) || '';
+  if (username.length < 2) {
+    if (errEl) { errEl.textContent = 'Nama akun minimal 2 karakter.'; errEl.classList.remove('hidden'); }
+    return false;
+  }
+  if (password.length < 4) {
+    if (errEl) { errEl.textContent = 'Kata sandi minimal 4 karakter.'; errEl.classList.remove('hidden'); }
+    return false;
+  }
+
+  const endpoint = state.authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+  const payload = state.authMode === 'register'
+    ? { username, password, customAvatar: state.customAvatar }
+    : { username, password };
+
+  const resp = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    if (errEl) { errEl.textContent = data.error || 'Gagal memproses akun.'; errEl.classList.remove('hidden'); }
+    return false;
+  }
+
+  state.authToken = data.token;
+  state.isAuthenticated = true;
+  state.isGm = !!data.isGm;
+  state.player = data.player;
+  state.playerId = data.player.id;
+  state.username = data.player.username;
+  localStorage.setItem('aetheris_auth_token', data.token);
+  localStorage.setItem('aetheris_player_id', data.player.id);
+  localStorage.setItem('aetheris_username', data.player.username);
+
+  if (data.gmToken) {
+    state.gmToken = data.gmToken;
+    sessionStorage.setItem('aetheris_gm_token', data.gmToken);
+  } else {
+    state.gmToken = null;
+    sessionStorage.removeItem('aetheris_gm_token');
+  }
+
+  if (data.player.customAvatar) {
+    state.customAvatar = normalizeAvatarConfig(data.player.customAvatar);
+    localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
+  }
+  if (passIn) passIn.value = '';
+
+  recalcPlayerStats(true);
+  applyCustomAvatarPreview(true);
+  syncLobbyAuthUI();
+  showScreen('lobby');
+
+  if (state.isGm && state.gmToken) {
+    if (data.gmData) {
+      state.gmPool = data.gmData.pool || [];
+      state.rotation = data.gmData.rotation || state.rotation;
+      state.serverConfig = data.gmData.serverConfig || state.serverConfig;
+      state.gmStats = data.gmData.stats || null;
+      state.gmOnlinePlayers = data.gmData.onlinePlayers || [];
+    }
+    showToast('Selamat datang, Game Master.', 'gold');
+    openGmPanel();
+  } else {
+    showToast(state.authMode === 'register' ? `Akun ${state.username} terdaftar. Silakan atur karaktermu.` : `Selamat datang kembali, ${state.username}.`, 'gold');
+  }
+  return true;
+}
+
+function openShopModal() {
+  window.closeAllModals();
+  closeNpcDialog();
+  const modal = document.getElementById('modal-shop');
+  if (!modal) return;
+  renderShopModal();
+  modal.classList.remove('hidden');
+}
+
+function renderShopModal() {
+  const grid = document.getElementById('shop-items-grid');
+  const balEl = document.getElementById('shop-coins-balance');
   if (!grid) return;
+
+  const coins = (state.player && state.player.coins) || 0;
+  if (balEl) balEl.textContent = String(coins);
+
+  document.querySelectorAll('#shop-tabs .shop-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.scat === state.shopCategory);
+  });
+
+  const owned = new Set((state.player && state.player.ownedShopItems) || ['wpn_sky_blade']);
+  const items = state.shopCatalog.filter((x) => x.category === state.shopCategory);
   grid.innerHTML = '';
 
-  for (const av of state.avatars) {
-    const selected = av.id === activeId;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `avatar-card ${selected ? 'selected' : ''}`;
-    btn.innerHTML = `
-      <div class="avatar-card-top">
-        <span class="avatar-icon">${av.icon || '✦'}</span>
-        <div class="swatch-row">
-          <span class="swatch" style="width:16px;height:16px;background:${av.colors.tunic}"></span>
-          <span class="swatch" style="width:16px;height:16px;background:${av.colors.cape}"></span>
-          <span class="swatch" style="width:16px;height:16px;background:${av.colors.tunicTrim}"></span>
-        </div>
+  for (const item of items) {
+    const isOwned = owned.has(item.id) || item.price === 0;
+    const isEquipped =
+      (item.category === 'uniform' && state.player && state.player.equippedUniform === item.id) ||
+      (item.category === 'accessory' && state.player && state.player.equippedAccessory === item.id) ||
+      (item.category === 'weapon' && state.player && (state.player.equippedWeapon || 'wpn_sky_blade') === item.id);
+
+    let statsLine = '';
+    if (item.combat) {
+      const modeTxt = item.combat.kind === 'ranged' ? 'Jarak Jauh' : 'Jarak Dekat';
+      statsLine = `${item.combat.damage} DMG · ${modeTxt} · Jangkauan ${item.combat.range}m`;
+    } else if (item.stats) {
+      const parts = [];
+      if (item.stats.maxHpBonus) parts.push(`+${item.stats.maxHpBonus} Max HP`);
+      if (item.stats.damageBonus) parts.push(`+${item.stats.damageBonus} DMG`);
+      if (item.stats.speedBonus) parts.push(`+${Math.round(item.stats.speedBonus * 100)}% Lari`);
+      statsLine = parts.join(' · ') || 'Aksesoris Eksklusif 3D';
+    }
+
+    const swatchHtml = item.colors
+      ? `<div class="shop-swatches"><span style="background:${item.colors.tunic}"></span><span style="background:${item.colors.tunicTrim}"></span><span style="background:${item.colors.cape}"></span></div>`
+      : '';
+
+    const card = document.createElement('div');
+    card.className = `shop-card ${isEquipped ? 'equipped' : ''}`;
+    card.innerHTML = `
+      <div class="shop-card-top">
+        <span class="shop-card-tag">${item.category === 'uniform' ? 'Seragam' : item.category === 'accessory' ? 'Aksesoris 3D' : 'Senjata'}</span>
+        <span class="shop-card-price">${isOwned ? 'Dimiliki' : `${item.price} Koin`}</span>
       </div>
-      <div class="avatar-card-name">${av.name}</div>
-      <div class="avatar-card-role">${av.role}</div>
+      ${swatchHtml}
+      <h4>${escapeHtml(item.name)}</h4>
+      <p>${escapeHtml(item.description)}</p>
+      <div class="shop-card-stats">${escapeHtml(statsLine)}</div>
+      <button type="button" class="${isEquipped ? 'btn-equipped' : 'btn-primary'}">
+        ${isEquipped ? (item.category === 'weapon' ? 'Sedang Dipakai' : 'Lepas') : (isOwned ? 'Pakai' : `Tukar ${item.price} Koin`)}
+      </button>
     `;
-    btn.addEventListener('click', () => onSelect(av));
-    grid.appendChild(btn);
+
+    card.querySelector('button').addEventListener('click', async () => {
+      if (isEquipped && item.category === 'weapon') return;
+      const url = isOwned ? '/api/shop/equip' : '/api/shop/buy';
+      const body = isOwned
+        ? { category: item.category, itemId: isEquipped ? null : item.id }
+        : { itemId: item.id };
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showToast(data.error || 'Gagal memproses transaksi Toko.', 'warn');
+        return;
+      }
+
+      state.player = data.player;
+      if (data.player.customAvatar) {
+        state.customAvatar = normalizeAvatarConfig(data.player.customAvatar);
+        localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
+      }
+      if (!isOwned) audio.playShopBuy();
+      else audio.playUiClick();
+
+      recalcPlayerStats(false);
+      applyCustomAvatarPreview(true);
+      updateProfileHUD();
+      syncLobbyAuthUI();
+      renderShopModal();
+      showToast(isOwned ? (isEquipped ? `${item.name} dilepas.` : `${item.name} dipakai.`) : `${item.name} berhasil dibeli & dipakai.`, 'gold');
+    });
+    grid.appendChild(card);
   }
 }
 
-function previewEntryAvatar(av) {
-  state.selectedAvatarId = av.id;
+function returnToLobby() {
+  window.closeAllModals();
+  closeNpcDialog();
+  state.hasEnteredGame = false;
+  controller.inputEnabled = false;
+  state.activeBuffs = { fury: 0, shield: 0, haste: 0 };
+  localCharacter.setBuffVisuals(state.activeBuffs);
+  clearRemotePlayers();
+  combatManager.clear();
+  if (socket && socket.connected) {
+    socket.disconnect();
+  }
+  showScreen('lobby');
+
+  // Restore Skyward Hub showcase scene behind Lobby!
+  if (state.hub) {
+    skyEnv.applyTheme(state.hub.environment);
+    worldBuilder.build(state.hub);
+    npcManager.spawnForWorld('');
+  }
+  localCharacter.setNametag('', '', '');
+  state.showcaseAnim = 'idle';
+  setShowcaseCamMode('full');
+  applyCustomAvatarPreview(false);
+  syncLobbyAuthUI();
+}
+
+async function openHistoryModal() {
+  window.closeAllModals();
+  closeNpcDialog();
+  const modal = document.getElementById('modal-history');
+  const statsRow = document.getElementById('history-stats-row');
+  const list = document.getElementById('history-list');
+  if (!modal || !statsRow || !list) return;
+
+  statsRow.innerHTML = '';
+  list.innerHTML = '<p class="muted">Memuat riwayat dari server...</p>';
+  modal.classList.remove('hidden');
+
+  try {
+    const resp = await fetch(`/api/player/${encodeURIComponent(state.playerId)}/history`, {
+      headers: authHeaders()
+    });
+    const data = await resp.json();
+    const st = data.stats || { level: 1, xp: 0, coins: 0, totalClears: 0, uniqueMissions: 0 };
+    statsRow.innerHTML = `
+      <div class="hist-stat-card"><strong>Lv.${st.level}</strong><span>Level</span></div>
+      <div class="hist-stat-card"><strong>${st.xp}</strong><span>Total XP</span></div>
+      <div class="hist-stat-card"><strong>${st.coins}</strong><span>Koin</span></div>
+      <div class="hist-stat-card"><strong>${st.totalClears}</strong><span>Misi Selesai</span></div>
+    `;
+
+    const hist = Array.isArray(data.history) ? data.history : [];
+    list.innerHTML = '';
+    if (hist.length === 0) {
+      list.innerHTML = '<p class="muted">Belum ada catatan penyelesaian misi. Masuki salah satu Gerbang Portal di Hub untuk memulai petualanganmu.</p>';
+      return;
+    }
+    for (const item of hist) {
+      const dtStr = item.at ? new Date(item.at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      const row = document.createElement('div');
+      row.className = 'history-row';
+      row.innerHTML = `
+        <div class="history-row-main">
+          <strong>${escapeHtml(item.missionTitle || item.missionId)}</strong>
+          <span>${escapeHtml(item.difficulty || 'Menengah')} · ${dtStr}</span>
+        </div>
+        <div class="history-row-right">
+          <strong>${((item.timeMs || 0) / 1000).toFixed(1)} dtk</strong>
+          <span>+${item.coinsEarned || 0} Koin · +${item.xpEarned || 0} XP</span>
+        </div>
+      `;
+      list.appendChild(row);
+    }
+  } catch (err) {
+    list.innerHTML = '<p class="muted">Gagal memuat riwayat dari server.</p>';
+  }
+}
+
+function getCustomAvatarSummary(cfg) {
+  const g = cfg.gender === 'female' ? 'Wanita' : 'Pria';
+  const b = (CUSTOMIZATION_CATALOG.bodyTypes.find((x) => x.id === cfg.bodyType) || {}).label || 'Sedang';
+  const o = (CUSTOMIZATION_CATALOG.outfitStyles.find((x) => x.id === cfg.outfitStyle) || {}).label || 'Tunik Petualang';
+  const w = (CUSTOMIZATION_CATALOG.backGears.find((x) => x.id === cfg.backGear) || {}).label || 'Arsenal Lengkap';
+  return `${g} • ${b} • ${o} • ${w}`;
+}
+
+function applyCustomAvatarPreview(sparkle = true) {
+  state.customAvatar = normalizeAvatarConfig(state.customAvatar);
+  localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
   if (audio.unlocked) audio.playUiClick();
-  localCharacter.setAvatar(av, null);
-  particles.burst(new THREE.Vector3(controller.pos.x, controller.pos.y + 1.0, controller.pos.z), {
-    count: 18,
-    color: 0xffdf70,
-    speed: 3.6,
-    size: 0.38,
-    upward: 2.2,
-    life: 0.6
+
+  const override = state.hasEnteredGame && state.player ? getCostumeColors(state.player.equippedCostume) : null;
+  localCharacter.setAvatar(state.customAvatar, override);
+
+  if (sparkle && !state.hasEnteredGame) {
+    particles.burst(new THREE.Vector3(controller.pos.x, controller.pos.y + 1.05, controller.pos.z), {
+      count: 14,
+      color: 0xffdf70,
+      speed: 3.2,
+      size: 0.34,
+      upward: 2.0,
+      life: 0.55
+    });
+  }
+
+  const nameEl = document.getElementById('spotlight-name');
+  const roleEl = document.getElementById('spotlight-role');
+  if (nameEl && roleEl) {
+    const activeName = state.isAuthenticated && state.player
+      ? state.player.username
+      : ((document.getElementById('entry-username') && document.getElementById('entry-username').value.trim()) || '');
+    nameEl.textContent = activeName || 'Petualang';
+    roleEl.textContent = getCustomAvatarSummary(state.customAvatar);
+  }
+
+  updateStageActivePill();
+  renderCharacterCustomizer('entry-customizer-body', state.creatorTab);
+}
+
+function randomizeCustomAvatar() {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const gender = pick(CUSTOMIZATION_CATALOG.genders).id;
+  const tunicPalette = pick(CUSTOMIZATION_CATALOG.tunicColors);
+  const hairPool = gender === 'female' ? CUSTOMIZATION_CATALOG.femaleHairStyles : CUSTOMIZATION_CATALOG.maleHairStyles;
+  state.customAvatar = normalizeAvatarConfig({
+    gender,
+    bodyType: pick(CUSTOMIZATION_CATALOG.bodyTypes).id,
+    hairStyle: pick(hairPool).id,
+    facialHair: gender === 'female' ? 'none' : pick(CUSTOMIZATION_CATALOG.facialHairs).id,
+    outfitStyle: pick(CUSTOMIZATION_CATALOG.outfitStyles).id,
+    bottomStyle: pick(CUSTOMIZATION_CATALOG.bottomStyles).id,
+    capeStyle: pick(CUSTOMIZATION_CATALOG.capeStyles).id,
+    backGear: pick(CUSTOMIZATION_CATALOG.backGears).id,
+    colors: Object.assign({}, DEFAULT_CUSTOM_AVATAR.colors, {
+      skin: pick(CUSTOMIZATION_CATALOG.skinTones).hex,
+      eyeIris: pick(CUSTOMIZATION_CATALOG.eyeColors).hex,
+      hair: pick(CUSTOMIZATION_CATALOG.hairColors).hex,
+      tunic: tunicPalette.tunic,
+      tunicTrim: tunicPalette.trim,
+      cape: tunicPalette.cape,
+      pants: tunicPalette.pants
+    })
   });
-  document.getElementById('spotlight-name').textContent = av.name;
-  document.getElementById('spotlight-role').textContent = av.role;
-  document.getElementById('spotlight-desc').textContent = av.description;
-  renderAvatarCards('entry-avatar-grid', av.id, previewEntryAvatar);
+  applyCustomAvatarPreview(true);
+}
+
+function resetCustomAvatar() {
+  state.customAvatar = normalizeAvatarConfig(DEFAULT_CUSTOM_AVATAR);
+  applyCustomAvatarPreview(true);
+}
+
+/**
+ * The Sims Create-A-Sim Trait Definitions — every trait supports live ◀ / ▶ arrow cycling!
+ */
+function getSimsTraitSpecs(cfg) {
+  const cat = CUSTOMIZATION_CATALOG;
+  const isFemale = cfg.gender === 'female';
+  const activeHairs = isFemale ? cat.femaleHairStyles : cat.maleHairStyles;
+  const activeBottoms = isFemale ? cat.femaleBottomStyles : cat.maleBottomStyles;
+  const matchHex = (items, curHex) => {
+    const idx = items.findIndex((x) => (x.hex || x.tunic).toLowerCase() === (curHex || '').toLowerCase());
+    return idx >= 0 ? idx : 0;
+  };
+  const matchId = (items, curId) => {
+    const idx = items.findIndex((x) => x.id === curId);
+    return idx >= 0 ? idx : 0;
+  };
+
+  return {
+    gender: {
+      key: 'gender', tab: 'base', label: 'Jenis Kelamin', items: cat.genders, sparkle: true,
+      getIndex: () => matchId(cat.genders, cfg.gender),
+      apply: (item) => {
+        cfg.gender = item.id;
+        if (cfg.gender === 'female') {
+          cfg.facialHair = 'none';
+          if (!cat.femaleHairStyles.some((h) => h.id === cfg.hairStyle)) cfg.hairStyle = 'female_long';
+          if (cfg.bottomStyle === 'long_pants') cfg.bottomStyle = 'pleated_skirt';
+        } else {
+          if (!cat.maleHairStyles.some((h) => h.id === cfg.hairStyle)) cfg.hairStyle = 'male_kael';
+          if (cfg.bottomStyle === 'pleated_skirt' || cfg.bottomStyle === 'long_skirt') cfg.bottomStyle = 'long_pants';
+        }
+      }
+    },
+    bodyType: {
+      key: 'bodyType', tab: 'base', label: isFemale ? 'Bentuk Tubuh (Wanita)' : 'Bentuk Tubuh (Pria)', items: cat.bodyTypes, sparkle: false,
+      getIndex: () => matchId(cat.bodyTypes, cfg.bodyType),
+      apply: (item) => { cfg.bodyType = item.id; }
+    },
+    skin: {
+      key: 'skin', tab: 'base', label: 'Warna Kulit', items: cat.skinTones, isColor: true, sparkle: false,
+      getIndex: () => matchHex(cat.skinTones, cfg.colors.skin),
+      apply: (item) => { cfg.colors.skin = item.hex; }
+    },
+    eyeIris: {
+      key: 'eyeIris', tab: 'base', label: 'Warna Mata', items: cat.eyeColors, isColor: true, sparkle: false,
+      getIndex: () => matchHex(cat.eyeColors, cfg.colors.eyeIris),
+      apply: (item) => { cfg.colors.eyeIris = item.hex; }
+    },
+    hairStyle: {
+      key: 'hairStyle', tab: 'face', label: isFemale ? 'Model Rambut Wanita' : 'Model Rambut Pria', items: activeHairs, sparkle: false,
+      getIndex: () => matchId(activeHairs, cfg.hairStyle),
+      apply: (item) => { cfg.hairStyle = item.id; }
+    },
+    hair: {
+      key: 'hair', tab: 'face', label: 'Warna Rambut & Alis', items: cat.hairColors, isColor: true, sparkle: false,
+      getIndex: () => matchHex(cat.hairColors, cfg.colors.hair),
+      apply: (item) => { cfg.colors.hair = item.hex; }
+    },
+    facialHair: {
+      key: 'facialHair', tab: 'face', label: 'Kumis & Janggut', items: cat.facialHairs, sparkle: false,
+      hidden: isFemale,
+      getIndex: () => matchId(cat.facialHairs, cfg.facialHair),
+      apply: (item) => { cfg.facialHair = item.id; }
+    },
+    outfitStyle: {
+      key: 'outfitStyle', tab: 'outfit', label: 'Atasan & Aksesori', items: cat.outfitStyles, sparkle: true,
+      getIndex: () => matchId(cat.outfitStyles, cfg.outfitStyle),
+      apply: (item) => { cfg.outfitStyle = item.id; }
+    },
+    bottomStyle: {
+      key: 'bottomStyle', tab: 'outfit', label: isFemale ? 'Bawahan Wanita (Rok / Celana)' : 'Bawahan Pria (Celana / Zirah)', items: activeBottoms, sparkle: true,
+      getIndex: () => matchId(activeBottoms, cfg.bottomStyle),
+      apply: (item) => {
+        cfg.bottomStyle = item.id;
+        if (!state.hasEnteredGame) setShowcaseCamMode('full');
+      }
+    },
+    tunic: {
+      key: 'tunic', tab: 'outfit', label: 'Warna Pakaian', items: cat.tunicColors, isColor: true, sparkle: false,
+      getIndex: () => matchHex(cat.tunicColors, cfg.colors.tunic),
+      apply: (item) => {
+        cfg.colors.tunic = item.tunic;
+        cfg.colors.tunicTrim = item.trim;
+        cfg.colors.cape = item.cape;
+        cfg.colors.pants = item.pants;
+      }
+    },
+    capeStyle: {
+      key: 'capeStyle', tab: 'outfit', label: 'Jubah / Syal', items: cat.capeStyles, sparkle: false,
+      getIndex: () => matchId(cat.capeStyles, cfg.capeStyle),
+      apply: (item) => {
+        cfg.capeStyle = item.id;
+        if (!state.hasEnteredGame && item.id !== 'none') setShowcaseCamMode('back');
+      }
+    },
+    backGear: {
+      key: 'backGear', tab: 'gear', label: 'Senjata di Punggung', items: cat.backGears, sparkle: true,
+      getIndex: () => matchId(cat.backGears, cfg.backGear),
+      apply: (item) => {
+        cfg.backGear = item.id;
+        if (!state.hasEnteredGame) setShowcaseCamMode('back');
+      }
+    }
+  };
+}
+
+function setShowcaseCamMode(mode) {
+  state.showcaseCamMode = mode || 'full';
+  const camCtrl = document.getElementById('stage-cam-controls');
+  if (camCtrl) {
+    camCtrl.querySelectorAll('button[data-cam]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cam === state.showcaseCamMode);
+    });
+  }
+  state.showcaseUserDragged = true;
+  if (mode === 'back') {
+    state.showcaseTargetYaw = 2.62;
+  } else if (mode === 'face') {
+    state.showcaseTargetYaw = 0.08;
+  } else {
+    state.showcaseTargetYaw = 0.18;
+  }
+}
+
+function updateStageActivePill() {
+  const lbl = document.getElementById('stage-active-label');
+  if (!lbl) return;
+  const specs = getSimsTraitSpecs(state.customAvatar);
+  let spec = specs[state.focusedTraitKey];
+  if (!spec || spec.hidden) {
+    spec = specs.gender;
+    state.focusedTraitKey = 'gender';
+  }
+  const idx = spec.getIndex();
+  const item = spec.items[idx] || spec.items[0];
+  const icon = item.icon ? `${item.icon} ` : '';
+  lbl.textContent = `${spec.label}: ${icon}${item.label} (${idx + 1}/${spec.items.length})`;
+}
+
+function stepTrait(traitKey, delta) {
+  const specs = getSimsTraitSpecs(state.customAvatar);
+  const spec = specs[traitKey];
+  if (!spec || spec.hidden) return;
+  state.focusedTraitKey = traitKey;
+  const len = spec.items.length;
+  const nextIdx = (spec.getIndex() + delta + len) % len;
+  spec.apply(spec.items[nextIdx]);
+  applyCustomAvatarPreview(!!spec.sparkle);
+}
+
+function renderCharacterCustomizer(containerId, activeTab) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  box.innerHTML = '';
+
+  const cfg = state.customAvatar;
+  const specs = getSimsTraitSpecs(cfg);
+  const tabKeys = Object.values(specs).filter((s) => s.tab === activeTab && !s.hidden);
+
+  if (tabKeys.length === 0) return;
+
+  for (const spec of tabKeys) {
+    const idx = spec.getIndex();
+    const item = spec.items[idx] || spec.items[0];
+    const isFocused = state.focusedTraitKey === spec.key;
+
+    const row = document.createElement('div');
+    row.className = `sims-row ${isFocused ? 'focused' : ''}`;
+    row.addEventListener('click', () => {
+      if (state.focusedTraitKey !== spec.key) {
+        state.focusedTraitKey = spec.key;
+        updateStageActivePill();
+        renderCharacterCustomizer(containerId, activeTab);
+      }
+    });
+
+    const head = document.createElement('div');
+    head.className = 'sims-row-head';
+    head.innerHTML = `<span>${spec.label}</span><span class="sims-row-count">${idx + 1} / ${spec.items.length}</span>`;
+    row.appendChild(head);
+
+    const stepper = document.createElement('div');
+    stepper.className = 'sims-stepper';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'sims-arrow-btn';
+    prevBtn.textContent = '◀';
+    prevBtn.title = `${spec.label} sebelumnya`;
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepTrait(spec.key, -1);
+    });
+
+    const valBox = document.createElement('div');
+    valBox.className = 'sims-value-box';
+    if (spec.isColor) {
+      const swatch = document.createElement('span');
+      swatch.className = 'sims-swatch-chip';
+      swatch.style.background = item.trim
+        ? `linear-gradient(135deg, ${item.tunic} 58%, ${item.trim} 58%)`
+        : (item.hex || item.tunic);
+      valBox.appendChild(swatch);
+    }
+    const textWrap = document.createElement('div');
+    textWrap.className = 'sims-val-text';
+    textWrap.innerHTML = `
+      <span class="sims-val-main">${item.icon ? item.icon + ' ' : ''}${item.label}</span>
+      ${item.desc ? `<span class="sims-val-sub">${item.desc}</span>` : ''}
+    `;
+    valBox.appendChild(textWrap);
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'sims-arrow-btn';
+    nextBtn.textContent = '▶';
+    nextBtn.title = `${spec.label} berikutnya`;
+    nextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stepTrait(spec.key, 1);
+    });
+
+    stepper.append(prevBtn, valBox, nextBtn);
+    row.appendChild(stepper);
+
+    // Quick-jump mini color dots underneath color steppers so user can use EITHER arrows OR direct color click!
+    if (spec.isColor) {
+      const dots = document.createElement('div');
+      dots.className = 'sims-mini-dots';
+      spec.items.forEach((cItem, cIdx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = `sims-mini-dot ${cIdx === idx ? 'active' : ''}`;
+        dot.style.background = cItem.trim
+          ? `linear-gradient(135deg, ${cItem.tunic} 58%, ${cItem.trim} 58%)`
+          : (cItem.hex || cItem.tunic);
+        dot.title = cItem.label;
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.focusedTraitKey = spec.key;
+          spec.apply(cItem);
+          applyCustomAvatarPreview(false);
+        });
+        dots.appendChild(dot);
+      });
+      row.appendChild(dots);
+    }
+
+    box.appendChild(row);
+  }
+
+  if (activeTab === 'face' && cfg.gender === 'female') {
+    const note = document.createElement('div');
+    note.className = 'creator-group-hint';
+    note.textContent = 'Tip: Ganti Jenis Kelamin ke Pria di tab Tubuh untuk opsi Kumis & Janggut.';
+    box.appendChild(note);
+  }
 }
 
 function renderMissionBoard() {
   const container = document.getElementById('mission-cards');
+  if (!container) return;
   container.innerHTML = '';
 
   const categoryLabels = {
@@ -539,82 +1324,19 @@ function renderMissionBoard() {
     card.innerHTML = `
       <div class="mission-card-top">
         <span class="mission-tag ${tag.cls}">${tag.text}</span>
-        <span class="mission-diff">${m.difficulty || 'Menengah'} • v${m.version || 1}</span>
+        <span class="mission-diff">${m.difficulty || 'Menengah'}</span>
       </div>
-      <h3>${m.title}</h3>
-      <p>${m.subtitle || ''}</p>
+      <h3>${escapeHtml(m.title)}</h3>
+      <p>${escapeHtml(m.subtitle || '')}</p>
       <div class="mission-reward">
-        <span>🪙 +${m.reward.coins} Koin</span>
-        <span>✨ +${m.reward.xp} XP</span>
-        ${cleared ? `<span class="cleared-pill">✓ Rekor ${(cleared.bestTimeMs / 1000).toFixed(1)}d</span>` : ''}
+        <span>+${m.reward.coins} Koin</span>
+        <span>+${m.reward.xp} XP</span>
+        ${cleared ? `<span class="cleared-pill">Rekor ${(cleared.bestTimeMs / 1000).toFixed(1)} dtk</span>` : ''}
       </div>
-      <button class="btn-primary btn-play-mission">Masuki Portal Misi</button>
+      <button class="btn-primary btn-play-mission">Masuki Portal</button>
     `;
     card.querySelector('.btn-play-mission').addEventListener('click', () => joinRoom(m.id));
     container.appendChild(card);
-  }
-}
-
-function renderWardrobe() {
-  // 1. Avatar switcher inside Wardrobe
-  renderAvatarCards('wardrobe-avatar-grid', state.selectedAvatarId, async (av) => {
-    const resp = await fetch(`/api/player/${encodeURIComponent(state.playerId)}/profile`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ avatarId: av.id })
-    });
-    const data = await resp.json();
-    if (!resp.ok) return;
-    state.player = data.player;
-    state.selectedAvatarId = av.id;
-    localStorage.setItem('aetheris_avatar_id', av.id);
-    updateProfileHUD();
-    renderWardrobe();
-    showToast(`Karakter diganti menjadi ${av.name} (${av.role})!`, 'gold');
-  });
-
-  // 2. Bonus costume color overrides
-  const grid = document.getElementById('wardrobe-grid');
-  grid.innerHTML = '';
-  if (!state.player) return;
-
-  for (const c of state.costumes) {
-    const unlocked = state.player.unlockedCostumes.includes(c.id);
-    const equipped = state.player.equippedCostume === c.id;
-
-    const card = document.createElement('div');
-    card.className = `wardrobe-card ${equipped ? 'equipped' : ''}`;
-    card.innerHTML = `
-      <div class="swatch-row">
-        <span class="swatch" style="background:${c.colors.tunic}"></span>
-        <span class="swatch" style="background:${c.colors.cape}"></span>
-        <span class="swatch" style="background:${c.colors.tunicTrim}"></span>
-        <span class="swatch" style="background:${c.colors.hair}"></span>
-      </div>
-      <h4>${c.name}</h4>
-      <p>${c.description}</p>
-      <button class="${equipped ? 'btn-equipped' : 'btn-primary'}">
-        ${equipped ? 'Sedang Dipakai' : (unlocked ? 'Pakai Kostum' : `Buka (${c.price} Koin)`)}
-      </button>
-    `;
-    card.querySelector('button').addEventListener('click', async () => {
-      if (equipped) return;
-      const resp = await fetch(`/api/player/${encodeURIComponent(state.playerId)}/costume`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ costumeId: c.id })
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        showToast(data.error || 'Gagal mengganti kostum.', 'warn');
-        return;
-      }
-      state.player = data.player;
-      updateProfileHUD();
-      renderWardrobe();
-      showToast(`Kostum "${c.name}" dipakai!`, 'gold');
-    });
-    grid.appendChild(card);
   }
 }
 
@@ -622,9 +1344,10 @@ async function renderLeaderboard() {
   const resp = await fetch('/api/leaderboard');
   const data = await resp.json();
   const list = document.getElementById('leaderboard-list');
+  if (!list) return;
   list.innerHTML = '';
   if (!data.leaderboard || data.leaderboard.length === 0) {
-    list.innerHTML = '<p class="muted">Belum ada catatan penjelajah. Selesaikan misi pertamamu!</p>';
+    list.innerHTML = '<p class="muted">Belum ada catatan penjelajah. Selesaikan misi pertamamu.</p>';
     return;
   }
   data.leaderboard.forEach((row, idx) => {
@@ -632,8 +1355,8 @@ async function renderLeaderboard() {
     el.className = 'lb-row';
     el.innerHTML = `
       <span class="lb-rank">#${idx + 1}</span>
-      <span class="lb-name">${row.username} <small>Lv.${row.level}</small></span>
-      <span class="lb-stat">${row.xp} XP • ${row.clearedCount} Misi</span>
+      <span class="lb-name">${escapeHtml(row.username)} <small>Lv.${row.level}</small></span>
+      <span class="lb-stat">${row.xp} XP · ${row.clearedCount} Misi</span>
     `;
     list.appendChild(el);
   });
@@ -641,14 +1364,14 @@ async function renderLeaderboard() {
 
 function showVictoryModal(res) {
   const modal = document.getElementById('modal-victory');
-  document.getElementById('victory-title').textContent = `Misi Selesai: ${res.missionTitle}!`;
+  document.getElementById('victory-title').textContent = `Misi Selesai: ${res.missionTitle}`;
   document.getElementById('victory-details').innerHTML = `
     <div class="victory-stats">
       <div><strong>+${res.coinsEarned}</strong><span>Koin</span></div>
       <div><strong>+${res.xpEarned}</strong><span>XP</span></div>
       <div><strong>${(res.bestTimeMs / 1000).toFixed(1)} dtk</strong><span>Rekor Terbaik</span></div>
     </div>
-    ${res.unlockedCostume ? `<div class="unlock-banner">🎉 Kostum Baru Terbuka: <strong>${res.unlockedCostume.replace('_', ' ')}</strong>!</div>` : ''}
+    ${res.unlockedCostume ? `<div class="unlock-banner">Penghargaan baru terbuka: <strong>${escapeHtml(res.unlockedCostume.replace('_', ' '))}</strong></div>` : ''}
   `;
   modal.classList.remove('hidden');
 }
@@ -658,7 +1381,7 @@ function addChatLine(msg) {
   const div = document.createElement('div');
   div.className = msg.system ? 'chat-line system' : 'chat-line';
   div.innerHTML = msg.system
-    ? `<span>✨ ${escapeHtml(msg.text)}</span>`
+    ? `<span>${escapeHtml(msg.text)}</span>`
     : `<strong>${escapeHtml(msg.username)}:</strong> ${escapeHtml(msg.text)}`;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
@@ -737,7 +1460,7 @@ function updateRotationBanner() {
   const cycleEl = document.getElementById('rotation-cycle');
   const cdEl = document.getElementById('rotation-countdown');
   if (cycleEl) {
-    cycleEl.textContent = `🎲 Siklus Acak #${rot.cycleNumber} • ${state.missions.length} dari ${rot.poolTotal} misi aktif`;
+    cycleEl.textContent = `Siklus #${rot.cycleNumber} · ${state.missions.length} dari ${rot.poolTotal} misi aktif`;
   }
   if (cdEl) {
     const diffSec = Math.max(0, Math.floor((rot.nextRotationAt - Date.now()) / 1000));
@@ -746,8 +1469,8 @@ function updateRotationBanner() {
     const secs = diffSec % 60;
     const pad = (n) => String(n).padStart(2, '0');
     cdEl.textContent = hrs > 0
-      ? `⏳ Rotasi dalam ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
-      : `⏳ Rotasi dalam ${pad(mins)}:${pad(secs)}`;
+      ? `Rotasi ${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+      : `Rotasi ${pad(mins)}:${pad(secs)}`;
   }
 }
 
@@ -1049,7 +1772,7 @@ function openNpcDialog(npc) {
   document.getElementById('npc-prompt').classList.add('hidden');
 
   const cfg = npc.cfg;
-  document.getElementById('npc-dialog-icon').textContent = cfg.icon;
+  document.getElementById('npc-dialog-icon').textContent = (cfg.name || 'N').charAt(0).toUpperCase();
   document.getElementById('npc-dialog-name').textContent = cfg.name;
   document.getElementById('npc-dialog-role').textContent = cfg.role;
 
@@ -1059,15 +1782,15 @@ function openNpcDialog(npc) {
 
   if (cfg.kind === 'questgiver') {
     const cycle = state.rotation ? state.rotation.cycleNumber : 1;
-    speechEl.textContent = `Selamat datang, ${state.username}! Pada Siklus Acak #${cycle} ini, Skyward Guild telah membuka ${state.missions.length} gerbang misi baru di kepulauan langit. Pilih misi yang ingin langsung kamu ambil!`;
+    speechEl.textContent = `Selamat datang, ${state.username}. Pada Siklus #${cycle} ini, ${state.missions.length} gerbang misi telah dibuka di Teras Utara. Kamu dapat langsung masuk lewat gerbang portal atau memilih tujuanmu di sini.`;
 
     for (const m of state.missions) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'npc-choice-btn';
       btn.innerHTML = `
-        <strong>⚔️ ${escapeHtml(m.title)}</strong>
-        <span>${m.difficulty} • 🪙 +${m.reward.coins} Koin • ✨ +${m.reward.xp} XP</span>
+        <strong>${escapeHtml(m.title)}</strong>
+        <span>${m.difficulty} · +${m.reward.coins} Koin · +${m.reward.xp} XP</span>
       `;
       btn.addEventListener('click', () => {
         closeNpcDialog();
@@ -1079,7 +1802,7 @@ function openNpcDialog(npc) {
     const boardBtn = document.createElement('button');
     boardBtn.type = 'button';
     boardBtn.className = 'npc-choice-btn';
-    boardBtn.innerHTML = `<strong>📜 Lihat Jadwal Rotasi</strong><span>Cek timer rotasi acak berikutnya</span>`;
+    boardBtn.innerHTML = `<strong>Lihat Jadwal Rotasi Misi</strong><span>Periksa daftar misi &amp; hitung mundur siklus berikutnya</span>`;
     boardBtn.addEventListener('click', () => {
       closeNpcDialog();
       renderMissionBoard();
@@ -1088,50 +1811,53 @@ function openNpcDialog(npc) {
     });
     choicesEl.appendChild(boardBtn);
   } else {
-    speechEl.textContent = `Hei ${state.username}! Siap beraksi di udara? Gunakan Space dua kali untuk Double Jump, dan coba tombol 1–4 untuk melakukan Emote bareng penjelajah lain di Hub! Mau coba emote sekarang?`;
+    speechEl.textContent = `Halo ${state.username}. Catatan perjalanan dan peringkatmu tersimpan aman di arsip Guild. Gunakan Space dua kali untuk Double Jump saat melintasi pulau langit.`;
 
-    const actions = [
-      { label: '👋 Melambai Ramah', sub: 'Sapa semua pemain di Hub', emote: 'emote_wave' },
-      { label: '🎉 Selebrasi Guild', sub: 'Rayakan kemenangan misi', emote: 'emote_cheer' },
-      { label: '💃 Menari di Plaza', sub: 'Bergoyang ceria bareng teman', emote: 'emote_dance' }
-    ];
-    for (const act of actions) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'npc-choice-btn';
-      btn.innerHTML = `<strong>${act.label}</strong><span>${act.sub}</span>`;
-      btn.addEventListener('click', () => {
-        closeNpcDialog();
-        npc.character.showEmoteBubble(EMOTE_META[act.emote].emoji, 3.2);
-        triggerLocalEmote(act.emote);
-      });
-      choicesEl.appendChild(btn);
-    }
+    const shopBtn = document.createElement('button');
+    shopBtn.type = 'button';
+    shopBtn.className = 'npc-choice-btn';
+    shopBtn.innerHTML = `<strong>Toko Skyward Guild</strong><span>Tukar koin dengan seragam baru, aksesoris 3D, dan senjata tempur</span>`;
+    shopBtn.addEventListener('click', () => {
+      closeNpcDialog();
+      openShopModal();
+    });
+    choicesEl.appendChild(shopBtn);
+
+    const histBtn = document.createElement('button');
+    histBtn.type = 'button';
+    histBtn.className = 'npc-choice-btn';
+    histBtn.innerHTML = `<strong>Riwayat Petualanganku</strong><span>Lihat catatan misi &amp; rekor waktu tersimpan di server</span>`;
+    histBtn.addEventListener('click', () => {
+      closeNpcDialog();
+      openHistoryModal();
+    });
+    choicesEl.appendChild(histBtn);
+
+    const lbBtn = document.createElement('button');
+    lbBtn.type = 'button';
+    lbBtn.className = 'npc-choice-btn';
+    lbBtn.innerHTML = `<strong>Papan Kehormatan Guild</strong><span>Lihat peringkat para penjelajah terbaik</span>`;
+    lbBtn.addEventListener('click', () => {
+      closeNpcDialog();
+      renderLeaderboard();
+      document.getElementById('modal-leaderboard').classList.remove('hidden');
+    });
+    choicesEl.appendChild(lbBtn);
   }
 
   document.getElementById('npc-dialog').classList.remove('hidden');
 }
 
 function bindUI() {
-  const modals = ['modal-missions', 'modal-wardrobe', 'modal-gm', 'modal-leaderboard', 'modal-victory'];
+  const modals = ['modal-missions', 'modal-history', 'modal-shop', 'modal-gm', 'modal-leaderboard', 'modal-victory'];
   window.closeAllModals = () => {
-    modals.forEach((id) => document.getElementById(id).classList.add('hidden'));
+    modals.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
   };
+  window.openGmPanel = openGmPanel;
 
-  function openModal(id) {
-    window.closeAllModals();
-    document.getElementById(id).classList.remove('hidden');
-  }
-
-  document.getElementById('btn-missions').addEventListener('click', () => {
-    renderMissionBoard();
-    updateRotationBanner();
-    openModal('modal-missions');
-  });
-  document.getElementById('btn-wardrobe').addEventListener('click', () => {
-    renderWardrobe();
-    openModal('modal-wardrobe');
-  });
   // Mobile chat toggle button
   const chatToggleBtn = document.getElementById('btn-chat-toggle');
   if (chatToggleBtn) {
@@ -1140,28 +1866,117 @@ function bindUI() {
     });
   }
 
-  document.getElementById('btn-gm').addEventListener('click', openGmPanel);
+  // Audio SVG toggle
   const audioBtn = document.getElementById('btn-audio');
+  const SVG_SOUND_ON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 H6.5 L11 4.5 V15.5 L6.5 12 H3 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 7 C15.4 8.3 15.4 11.7 14 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const SVG_SOUND_OFF = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8 H6.5 L11 4.5 V15.5 L6.5 12 H3 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 7.5 L17.5 12.5 M17.5 7.5 L13.5 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const syncAudioBtn = () => {
-    audioBtn.textContent = audio.muted ? '🔇' : '🔊';
+    if (!audioBtn) return;
+    audioBtn.innerHTML = audio.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
     audioBtn.title = audio.muted ? 'Suara Mati (klik untuk aktifkan)' : 'Suara Aktif (klik untuk matikan)';
   };
   syncAudioBtn();
-  audioBtn.addEventListener('click', () => {
-    const muted = audio.toggleMute();
-    syncAudioBtn();
-    if (!muted) audio.playUiClick();
-    showToast(muted ? '🔇 Musik & Efek Suara dimatikan' : '🔊 Musik & Efek Suara diaktifkan!', 'info');
-  });
-  document.getElementById('btn-leaderboard').addEventListener('click', () => {
-    renderLeaderboard();
-    openModal('modal-leaderboard');
-  });
+  if (audioBtn) {
+    audioBtn.addEventListener('click', () => {
+      const muted = audio.toggleMute();
+      syncAudioBtn();
+      if (!muted) audio.playUiClick();
+      showToast(muted ? 'Suara dimatikan.' : 'Suara diaktifkan.', 'info');
+    });
+  }
+
   document.getElementById('btn-return-hub').addEventListener('click', () => joinRoom('skyward-hub'));
+  const btnReturnLobby = document.getElementById('btn-return-lobby');
+  if (btnReturnLobby) {
+    btnReturnLobby.addEventListener('click', returnToLobby);
+  }
+  const btnLobbyGm = document.getElementById('btn-lobby-gm');
+  if (btnLobbyGm) btnLobbyGm.addEventListener('click', openGmPanel);
+  const btnHudGm = document.getElementById('btn-hud-gm');
+  if (btnHudGm) btnHudGm.addEventListener('click', openGmPanel);
+
   document.getElementById('btn-victory-hub').addEventListener('click', () => joinRoom('skyward-hub'));
   document.getElementById('btn-victory-replay').addEventListener('click', () => {
     if (state.currentWorld) joinRoom(state.currentWorld.id);
   });
+
+  // Combat Attack Buttons (Desktop + Mobile)
+  const btnCombatAttack = document.getElementById('btn-combat-attack');
+  if (btnCombatAttack) btnCombatAttack.addEventListener('click', performPlayerAttack);
+  const btnMobileAttack = document.getElementById('btn-mobile-attack');
+  if (btnMobileAttack) {
+    btnMobileAttack.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      performPlayerAttack();
+    });
+  }
+
+  const btnForceLandscape = document.getElementById('btn-force-landscape');
+  if (btnForceLandscape) {
+    btnForceLandscape.addEventListener('click', async () => {
+      const locked = await requestLandscapeMode();
+      setTimeout(handleViewportResize, 180);
+      if (!locked && isPortraitPhone()) {
+        showToast('Miringkan ponselmu ke posisi mendatar (lanskap) untuk mulai bermain.', 'info');
+      }
+    });
+  }
+
+  // Dedicated Screen 2 Auth Form (Login / Register / GameMaster)
+  document.querySelectorAll('.auth-mode-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      state.authMode = tab.dataset.authmode === 'register' ? 'register' : 'login';
+      const errEl = document.getElementById('auth-error');
+      if (errEl) errEl.classList.add('hidden');
+      syncLobbyAuthUI();
+    });
+  });
+
+  const authForm = document.getElementById('auth-form');
+  if (authForm) {
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await performAuthFormSubmit();
+    });
+  }
+
+  // Guild Shop Tabs & Lobby Buttons
+  const btnLobbyShop = document.getElementById('btn-lobby-shop');
+  if (btnLobbyShop) btnLobbyShop.addEventListener('click', openShopModal);
+
+  document.querySelectorAll('#shop-tabs .shop-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      state.shopCategory = tab.dataset.scat || 'uniform';
+      renderShopModal();
+    });
+  });
+
+  const btnLobbyHistory = document.getElementById('btn-lobby-history');
+  if (btnLobbyHistory) {
+    btnLobbyHistory.addEventListener('click', openHistoryModal);
+  }
+
+  const btnLobbyLogout = document.getElementById('btn-lobby-logout');
+  if (btnLobbyLogout) {
+    btnLobbyLogout.addEventListener('click', async () => {
+      if (state.authToken) {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() });
+        } catch (e) {}
+      }
+      state.authToken = null;
+      state.isAuthenticated = false;
+      state.isGm = false;
+      state.gmToken = null;
+      state.player = null;
+      localStorage.removeItem('aetheris_auth_token');
+      sessionStorage.removeItem('aetheris_gm_token');
+      localCharacter.setShopAccessory(null);
+      syncLobbyAuthUI();
+      showScreen('auth');
+      showToast('Berhasil keluar dari akun.', 'info');
+    });
+  }
 
   document.querySelectorAll('.modal-close').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1175,7 +1990,7 @@ function bindUI() {
     btn.addEventListener('click', () => triggerLocalEmote(btn.dataset.emote));
   });
 
-  // NPC Interaction Prompt Click + Keyboard Hotkeys (F for NPC, 1-4 for Emotes, Escape to close)
+  // NPC Interaction Prompt Click + Keyboard Hotkeys (F for NPC, J for Attack, 1-4 for Emotes, Escape to close)
   document.getElementById('npc-prompt').addEventListener('click', () => {
     if (state.nearbyNpc) openNpcDialog(state.nearbyNpc);
   });
@@ -1183,7 +1998,10 @@ function bindUI() {
   window.addEventListener('keydown', (e) => {
     if (!state.hasEnteredGame) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-    if (e.code === 'KeyF' && state.nearbyNpc && !state.dialogOpen) {
+    if (e.code === 'KeyJ') {
+      e.preventDefault();
+      performPlayerAttack();
+    } else if (e.code === 'KeyF' && state.nearbyNpc && !state.dialogOpen) {
       e.preventDefault();
       openNpcDialog(state.nearbyNpc);
     } else if (e.code === 'Escape') {
@@ -1200,50 +2018,169 @@ function bindUI() {
     }
   });
 
-  // Drag on 3D canvas during Entry Showcase to spin avatar 360°!
+  // Drag on 3D canvas during Lobby Showcase to spin avatar 360°, or quick-click in-game to swing weapon!
   let entryDragging = false;
   let entryLastX = 0;
+  let gameClickStart = null;
   canvas.addEventListener('pointerdown', (e) => {
     if (!state.hasEnteredGame) {
       entryDragging = true;
+      state.showcaseUserDragged = true;
       entryLastX = e.clientX;
+    } else if (e.button === 0 && e.pointerType !== 'touch') {
+      gameClickStart = { x: e.clientX, y: e.clientY, t: performance.now() };
     }
   });
-  window.addEventListener('pointerup', () => { entryDragging = false; });
+  window.addEventListener('pointerup', (e) => {
+    entryDragging = false;
+    if (state.hasEnteredGame && gameClickStart && e.button === 0) {
+      const dist = Math.hypot(e.clientX - gameClickStart.x, e.clientY - gameClickStart.y);
+      const dtClick = performance.now() - gameClickStart.t;
+      if (dist < 6 && dtClick < 260 && e.target === canvas) {
+        performPlayerAttack();
+      }
+    }
+    gameClickStart = null;
+  });
   window.addEventListener('pointermove', (e) => {
     if (!state.hasEnteredGame && entryDragging) {
       const dx = e.clientX - entryLastX;
       entryLastX = e.clientX;
-      state.showcaseYaw += dx * 0.012;
+      state.showcaseTargetYaw += dx * 0.012;
+      state.showcaseYaw = state.showcaseTargetYaw;
     }
   });
 
-  // Mandatory Entry Form Submit (Name + Selected Avatar)
+  // Big Floating Left/Right Stage Arrows beside the 3D Character (The Sims CAS!)
+  const btnStagePrev = document.getElementById('btn-stage-prev');
+  const btnStageNext = document.getElementById('btn-stage-next');
+  if (btnStagePrev) btnStagePrev.addEventListener('click', () => stepTrait(state.focusedTraitKey, -1));
+  if (btnStageNext) btnStageNext.addEventListener('click', () => stepTrait(state.focusedTraitKey, 1));
+
+  // Rotate Left / Right & Smooth Sims Camera Zoom Modes (Full / Face / Back)
+  const btnRotL = document.getElementById('btn-rot-left');
+  const btnRotR = document.getElementById('btn-rot-right');
+  if (btnRotL) {
+    btnRotL.addEventListener('click', () => {
+      state.showcaseUserDragged = true;
+      state.showcaseTargetYaw -= Math.PI / 4;
+    });
+  }
+  if (btnRotR) {
+    btnRotR.addEventListener('click', () => {
+      state.showcaseUserDragged = true;
+      state.showcaseTargetYaw += Math.PI / 4;
+    });
+  }
+  const camControls = document.getElementById('stage-cam-controls');
+  if (camControls) {
+    camControls.querySelectorAll('button[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => setShowcaseCamMode(btn.dataset.cam || 'full'));
+    });
+  }
+
+  // Keyboard ArrowLeft / ArrowRight quick-cycle on Entry Screen (when not typing in input)
+  window.addEventListener('keydown', (e) => {
+    if (state.hasEnteredGame) return;
+    if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepTrait(state.focusedTraitKey, -1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepTrait(state.focusedTraitKey, 1);
+    }
+  });
+
+  // Creator Tabs, Randomize, Reset Kael & In-Game Save
+  const TAB_DEFAULT_TRAIT = { base: 'gender', face: 'hairStyle', outfit: 'outfitStyle', gear: 'backGear' };
+  const bindCreatorTabs = (containerId, tabStateKey, bodyId) => {
+    const tabsEl = document.getElementById(containerId);
+    if (!tabsEl) return;
+    tabsEl.querySelectorAll('.creator-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabsEl.querySelectorAll('.creator-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const nextTab = btn.dataset.ctab || 'base';
+        state[tabStateKey] = nextTab;
+        if (containerId === 'entry-creator-tabs') {
+          state.focusedTraitKey = TAB_DEFAULT_TRAIT[nextTab] || 'gender';
+          updateStageActivePill();
+          // Smooth Sims-style automatic camera framing per category!
+          if (nextTab === 'face') setShowcaseCamMode('face');
+          else if (nextTab === 'gear') setShowcaseCamMode('back');
+          else setShowcaseCamMode('full');
+        }
+        renderCharacterCustomizer(bodyId, state[tabStateKey]);
+      });
+    });
+  };
+  bindCreatorTabs('entry-creator-tabs', 'creatorTab', 'entry-customizer-body');
+
+  const btnRand = document.getElementById('btn-char-random');
+  if (btnRand) btnRand.addEventListener('click', randomizeCustomAvatar);
+  const btnReset = document.getElementById('btn-char-reset');
+  if (btnReset) btnReset.addEventListener('click', resetCustomAvatar);
+
+  // Showcase Live Animation Test Bar (Idle, Run, Jump, Emotes)
+  const animBar = document.getElementById('showcase-anim-bar');
+  if (animBar) {
+    animBar.querySelectorAll('button[data-sanim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        animBar.querySelectorAll('button[data-sanim]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.showcaseAnim = btn.dataset.sanim || 'idle';
+        // When testing Run or Jump, turn smoothly to 3/4 side view so legs & arms shine!
+        if (state.showcaseAnim === 'run' || state.showcaseAnim === 'jump') {
+          state.showcaseUserDragged = true;
+          state.showcaseTargetYaw = 1.12;
+          setShowcaseCamMode('full');
+          state.showcaseTargetYaw = 1.12;
+        } else if (state.showcaseAnim === 'idle' && state.showcaseCamMode === 'full') {
+          state.showcaseTargetYaw = 0.18;
+        }
+      });
+    });
+  }
+
+  // Live update spotlight name when typing username
+  const entryUserInput = document.getElementById('entry-username');
+  if (entryUserInput) {
+    entryUserInput.addEventListener('input', () => {
+      const nameEl = document.getElementById('spotlight-name');
+      if (nameEl) nameEl.textContent = entryUserInput.value.trim() || 'Petualang';
+    });
+  }
+
+  // Lobby Entry Form Submit (Save Character to Server Account + Enter Hub)
   document.getElementById('entry-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const nameInput = document.getElementById('entry-username').value.trim();
     const errEl = document.getElementById('entry-error');
-    errEl.classList.add('hidden');
+    if (errEl) errEl.classList.add('hidden');
 
-    if (nameInput.length < 2) {
-      errEl.textContent = 'Nama pemain minimal 2 karakter!';
-      errEl.classList.remove('hidden');
+    if (!state.isAuthenticated) {
+      showScreen('auth');
       return;
     }
 
-    state.username = nameInput.slice(0, 20);
     localStorage.setItem('aetheris_username', state.username);
-    localStorage.setItem('aetheris_avatar_id', state.selectedAvatarId);
+    localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
 
     const resp = await fetch(`/api/player/${encodeURIComponent(state.playerId)}/profile`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: state.username, avatarId: state.selectedAvatarId })
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        username: state.username,
+        avatarId: 'kael_pathfinder',
+        customAvatar: state.customAvatar
+      })
     });
     const data = await resp.json();
     if (!resp.ok) {
-      errEl.textContent = data.error || 'Gagal menyimpan profil pemain.';
-      errEl.classList.remove('hidden');
+      if (errEl) {
+        errEl.textContent = data.error || 'Gagal menyimpan profil karakter.';
+        errEl.classList.remove('hidden');
+      }
       return;
     }
 
@@ -1251,15 +2188,13 @@ function bindUI() {
     state.hasEnteredGame = true;
     audio.ensureReady();
     audio.playPortal();
-    document.getElementById('entry-screen').classList.add('hidden');
-    document.getElementById('hud-top').classList.remove('hidden');
-    const chatPanel = document.getElementById('chat-panel');
-    chatPanel.classList.remove('hidden');
-    if (isMobileDevice()) chatPanel.classList.add('mobile-collapsed');
-    document.getElementById('emote-bar').classList.remove('hidden');
-    document.getElementById('controls-hint').classList.remove('hidden');
-    mobileControls.show();
+    if (isMobileDevice()) {
+      requestLandscapeMode();
+    }
+    if (!socket.connected) socket.connect();
 
+    showScreen('game');
+    syncMobileOrientation();
     controller.inputEnabled = true;
     controller.facingYaw = Math.PI;
     controller.camYaw = Math.PI;
@@ -1267,7 +2202,6 @@ function bindUI() {
     updateEventBadge();
     renderMissionBoard();
     updateRotationBanner();
-    renderWardrobe();
     joinRoom('skyward-hub');
   });
 
@@ -1419,23 +2353,6 @@ function bindUI() {
     updateRotationBanner();
   });
 
-  // Editable adventurer name
-  document.getElementById('hud-username').addEventListener('click', async () => {
-    const next = window.prompt('Ubah nama Penjelajahmu:', state.username);
-    if (!next || !next.trim()) return;
-    state.username = next.trim().slice(0, 24);
-    localStorage.setItem('aetheris_username', state.username);
-    const resp = await fetch(`/api/player/${encodeURIComponent(state.playerId)}/profile`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: state.username })
-    });
-    const data = await resp.json();
-    state.player = data.player;
-    updateProfileHUD();
-    showToast(`Nama diubah menjadi ${state.username}!`, 'info');
-  });
-
   // Chat submit
   const chatForm = document.getElementById('chat-form');
   const chatInput = document.getElementById('chat-input');
@@ -1523,31 +2440,64 @@ function animate() {
   worldBuilder.update(dt, elapsed);
 
   if (!state.hasEnteredGame) {
-    // Live 3D Character Showcase Mode before player enters the game!
-    state.showcaseYaw += dt * 0.28;
-    localCharacter.root.position.set(0, 1.6, 10);
+    // Live 3D Create-A-Sim Showcase Mode — smooth damped rotation & Sims Face/Full/Back camera glide!
+    if (!state.showcaseUserDragged) {
+      state.showcaseTargetYaw = Math.sin(elapsed * 0.42) * 0.34;
+    }
+    const rotAlpha = 1 - Math.exp(-8.5 * dt);
+    state.showcaseYaw += (state.showcaseTargetYaw - state.showcaseYaw) * rotAlpha;
+
+    const sAnim = state.showcaseAnim || 'idle';
+    const jumpArc = sAnim === 'jump' ? Math.max(0, Math.sin(elapsed * 4.5)) * 0.34 : 0;
+    const effectiveAnim = sAnim === 'jump' ? (Math.cos(elapsed * 4.5) >= 0 ? 'jump' : 'fall') : sAnim;
+    localCharacter.root.position.set(0, 1.6 + jumpArc, 10);
     localCharacter.root.rotation.y = state.showcaseYaw;
-    localCharacter.update(dt, 'idle', 0, 0);
-    controller.pos.set(0, 1.6, 10);
+    localCharacter.update(dt, effectiveAnim, sAnim === 'run' ? 8.8 : 0, sAnim === 'jump' ? Math.cos(elapsed * 4.5) * 9 : 0);
+    controller.pos.set(0, 1.6 + jumpArc, 10);
     controller.shadowMesh.visible = true;
     controller.shadowMesh.position.set(0, 1.63, 10);
-    controller.shadowMesh.scale.setScalar(1.0);
-    controller.shadowMesh.material.opacity = 0.8;
+    controller.shadowMesh.scale.setScalar(Math.max(0.65, 1.0 - jumpArc * 0.35));
+    controller.shadowMesh.material.opacity = Math.max(0.4, 0.8 - jumpArc * 0.35);
 
-    // Frame character cleanly: centered high on mobile portrait, or left-center on desktop!
-    if (window.innerWidth <= 860) {
-      camera.position.set(0, 2.55, 13.9);
-      camera.lookAt(0, 1.85, 10);
-    } else {
-      camera.position.set(0.85, 2.85, 13.7);
-      camera.lookAt(0.85, 2.55, 10);
-    }
+    // Smooth Sims-style camera framing (Full Body / Face Close-Up / Back Gear)
+    const isMobileLayout = window.innerWidth <= 900;
+    const camMode = state.showcaseCamMode || 'full';
+    const xOff = isMobileLayout ? 0 : (camMode === 'face' ? 0.34 : 0.66);
+    const goalPos = camMode === 'face'
+      ? new THREE.Vector3(xOff, 3.16, 11.42)
+      : (isMobileLayout
+          ? new THREE.Vector3(0, 2.66, 13.15)
+          : new THREE.Vector3(xOff, 2.74, 12.95));
+    const goalLook = camMode === 'face'
+      ? new THREE.Vector3(xOff, 3.10, 10)
+      : (isMobileLayout
+          ? new THREE.Vector3(0, 2.02, 10)
+          : new THREE.Vector3(xOff, 2.48, 10));
+
+    const camAlpha = 1 - Math.exp(-7.5 * dt);
+    state.showcaseCamPos.lerp(goalPos, camAlpha);
+    state.showcaseCamLook.lerp(goalLook, camAlpha);
+    camera.position.copy(state.showcaseCamPos);
+    camera.lookAt(state.showcaseCamLook);
 
     skyEnv.update(dt, elapsed, localCharacter.root.position);
     particles.update(dt);
     renderer.render(scene, camera);
     return;
   }
+
+  // Tick combat cooldowns, power-up buff timers, and passive speed boost
+  if (state.attackCooldown > 0) state.attackCooldown = Math.max(0, state.attackCooldown - dt);
+  let buffsChanged = false;
+  for (const bk of ['fury', 'shield', 'haste']) {
+    if (state.activeBuffs[bk] > 0) {
+      state.activeBuffs[bk] = Math.max(0, state.activeBuffs[bk] - dt);
+      buffsChanged = true;
+    }
+  }
+  controller.speedMultiplier = 1 + (state.speedBonus || 0) + (state.activeBuffs.haste > 0 ? 0.35 : 0);
+  localCharacter.setBuffVisuals(state.activeBuffs);
+  if (buffsChanged) updateCombatHUD();
 
   const hSpeed = controller.update(dt, worldBuilder, {
     onFall: () => {
@@ -1558,6 +2508,40 @@ function animate() {
   skyEnv.update(dt, elapsed, controller.pos);
   particles.update(dt);
   checkWorldInteractions();
+
+  // Update 3D Monsters, Power-Up Pickups, & Weapon Projectiles!
+  combatManager.update(dt, elapsed, controller.pos, state.activeBuffs, {
+    onPowerUp: (spec) => {
+      state.activeBuffs[spec.id] = spec.duration;
+      if (spec.id === 'haste') {
+        state.playerHp = Math.min(state.playerMaxHp, state.playerHp + 40);
+      }
+      localCharacter.setBuffVisuals(state.activeBuffs);
+      updateCombatHUD();
+      showToast(`Power-Up Aktif: ${spec.label} (${spec.shortLabel} · ${spec.duration} dtk)`, 'gold');
+    },
+    onPlayerHit: (dmg, monsterName) => {
+      state.playerHp = Math.max(0, state.playerHp - dmg);
+      audio.playPlayerHurt();
+      particles.burst(new THREE.Vector3(controller.pos.x, controller.pos.y + 1.1, controller.pos.z), {
+        count: 14,
+        color: 0xff4c65,
+        speed: 4.5,
+        size: 0.34,
+        upward: 2.0,
+        life: 0.5
+      });
+      if (state.playerHp <= 0) {
+        state.playerHp = state.playerMaxHp;
+        controller.respawn();
+        showToast(`Terjatuh oleh ${monsterName}. Kembali ke Checkpoint.`, 'warn');
+      }
+      updateCombatHUD();
+    },
+    onMonsterDefeated: (info) => {
+      socket.emit('monster_defeated', info);
+    }
+  });
 
   // Update Hub NPCs & Floating Interaction Prompt
   const nearestNpc = npcManager.update(dt, elapsed, controller.pos);
@@ -1605,6 +2589,7 @@ function animate() {
       anim: controller.animState,
       speed: Number(hSpeed.toFixed(2)),
       avatarId: state.selectedAvatarId,
+      customAvatar: state.customAvatar,
       costumeId: state.player ? state.player.equippedCostume : 'default_avatar',
       username: state.username
     });
@@ -1613,39 +2598,94 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// ======================== BOOTSTRAP ========================
+// ======================== BOOTSTRAP & SPLASH SCREEN ========================
+
+function setSplashProgress(pct, statusText) {
+  const fill = document.getElementById('splash-bar-fill');
+  const st = document.getElementById('splash-status');
+  if (fill) fill.style.width = `${pct}%`;
+  if (st && statusText) st.textContent = statusText;
+}
 
 async function boot() {
   bindUI();
   controller.inputEnabled = false;
+  syncMobileOrientation();
+  const bootStart = performance.now();
 
-  const resp = await fetch(`/api/bootstrap?playerId=${encodeURIComponent(state.playerId)}`);
+  setSplashProgress(22, 'Menghubungkan ke Skyward Guild...');
+  const resp = await fetch('/api/bootstrap', { headers: authHeaders() });
   const data = await resp.json();
-  state.player = data.player;
+
+  setSplashProgress(58, 'Memuat pulau langit & gerbang misi...');
+  state.isAuthenticated = !!data.authenticated && !!data.player;
+  state.isGm = !!data.isGm;
+  state.player = data.player || null;
   state.avatars = data.avatars || [];
   state.costumes = data.costumes || [];
+  state.shopCatalog = data.shop || [];
   state.missions = data.missions || [];
   state.rotation = data.rotation;
   state.serverConfig = data.serverConfig || { rewardMultiplier: 1, eventBanner: '' };
   state.hub = data.hub;
   updateEventBadge();
 
-  // Build Skyward Hub backdrop immediately for the live 3D Character Selection showcase!
+  if (data.gmToken) {
+    state.gmToken = data.gmToken;
+    sessionStorage.setItem('aetheris_gm_token', data.gmToken);
+  }
+
+  if (state.isAuthenticated && state.player) {
+    state.playerId = state.player.id;
+    state.username = state.player.username;
+    localStorage.setItem('aetheris_player_id', state.player.id);
+    localStorage.setItem('aetheris_username', state.player.username);
+    if (state.player.customAvatar) {
+      state.customAvatar = normalizeAvatarConfig(state.player.customAvatar);
+      localStorage.setItem('aetheris_custom_avatar', JSON.stringify(state.customAvatar));
+    }
+  } else if (state.authToken) {
+    state.authToken = null;
+    localStorage.removeItem('aetheris_auth_token');
+  }
+
+  // Build Skyward Hub backdrop immediately behind Auth & Lobby screens!
   skyEnv.applyTheme(state.hub.environment);
   worldBuilder.build(state.hub);
 
-  const initialAvatar = getAvatarPreset(state.selectedAvatarId) || state.avatars[0];
-  if (initialAvatar) {
-    previewEntryAvatar(initialAvatar);
-  }
+  setSplashProgress(86, 'Menyiapkan karakter & perlengkapan...');
+  recalcPlayerStats(true);
+  applyCustomAvatarPreview(false);
+  syncLobbyAuthUI();
 
-  // Pre-fill saved name if returning, or leave empty for new player
-  const savedName = localStorage.getItem('aetheris_username') || '';
-  if (savedName && !savedName.startsWith('Pathfinder-')) {
-    document.getElementById('entry-username').value = savedName;
+  if (!state.isAuthenticated) {
+    const savedName = localStorage.getItem('aetheris_username') || '';
+    if (savedName && !savedName.startsWith('Pathfinder-')) {
+      const uIn = document.getElementById('auth-username');
+      if (uIn) uIn.value = savedName;
+    }
   }
 
   animate();
+
+  // Keep splash visible briefly (~1.1s total) so logo, "by SulthanShaheen", and loading bar animate gracefully
+  const elapsed = performance.now() - bootStart;
+  const remain = Math.max(250, 1150 - elapsed);
+  setTimeout(() => {
+    setSplashProgress(100, 'Siap berpetualang!');
+    setTimeout(() => {
+      const splash = document.getElementById('splash-screen');
+      if (splash) {
+        splash.classList.add('fade-out');
+        setTimeout(() => splash.classList.add('hidden'), 600);
+      }
+      showScreen(state.isAuthenticated ? 'lobby' : 'auth');
+      syncMobileOrientation();
+      if (new URLSearchParams(window.location.search).get('gm') === '1') {
+        openGmPanel();
+      }
+    }, 280);
+  }, remain);
 }
 
 // ======================== PWA SERVICE WORKER & INSTALL ========================

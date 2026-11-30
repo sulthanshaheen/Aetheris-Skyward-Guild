@@ -37,8 +37,14 @@ export class PlayerController {
     this.animState = 'idle';
     this.activeEmote = null;
     this.emoteTimer = 0;
+    this.attackTimer = 0;
+    this.attackAnim = 'attack';
+    this.speedMultiplier = 1.0;
     this.stepDustTimer = 0;
     this.inputEnabled = true;
+
+    this.camLookPos = new THREE.Vector3(0, 4.4, 10);
+    this.bankRoll = 0;
 
     this.keys = new Set();
     this.virtualX = 0;
@@ -93,6 +99,13 @@ export class PlayerController {
     this.activeEmote = emoteName;
     this.emoteTimer = duration;
     return true;
+  }
+
+  playAttackAnim(animName = 'attack', duration = 0.38) {
+    this.attackAnim = animName;
+    this.attackTimer = duration;
+    this.activeEmote = null;
+    this.emoteTimer = 0;
   }
 
   setVirtualInput(x, z, sprint = false) {
@@ -253,21 +266,26 @@ export class PlayerController {
 
     const inputMag = Math.min(1, moveDir.length());
     const isSprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint;
-    const targetSpeed = inputMag > 0.05 ? (isSprinting ? this.sprintSpeed : this.moveSpeed) * inputMag : 0;
+    const spdMult = this.speedMultiplier || 1.0;
+    const targetSpeed = inputMag > 0.05 ? (isSprinting ? this.sprintSpeed : this.moveSpeed) * spdMult * inputMag : 0;
 
+    let turnDelta = 0;
     if (moveDir.lengthSq() > 0) {
       moveDir.normalize();
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
-      // Shortest-angle smooth character turn
+      // Frame-rate independent buttery smooth character turn (messenger.abeto.co feel!)
       let diff = targetYaw - this.facingYaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.facingYaw += diff * Math.min(1, 13 * safeDt);
+      const step = diff * (1 - Math.exp(-11.5 * safeDt));
+      this.facingYaw += step;
+      turnDelta = diff;
     }
 
-    const accel = this.grounded ? 16 : 8.5;
-    this.vel.x += (moveDir.x * targetSpeed - this.vel.x) * Math.min(1, accel * safeDt);
-    this.vel.z += (moveDir.z * targetSpeed - this.vel.z) * Math.min(1, accel * safeDt);
+    const accel = this.grounded ? (targetSpeed > 0.1 ? 11.5 : 14.0) : 7.0;
+    const dampVel = 1 - Math.exp(-accel * safeDt);
+    this.vel.x += (moveDir.x * targetSpeed - this.vel.x) * dampVel;
+    this.vel.z += (moveDir.z * targetSpeed - this.vel.z) * dampVel;
 
     // Coyote time & jump buffer
     if (this.grounded) {
@@ -301,17 +319,17 @@ export class PlayerController {
     this.vel.y += this.gravity * safeDt;
     if (this.vel.y < -36) this.vel.y = -36;
 
-    // Integrate & collide with world AABBs
+    // Integrate & collide with world AABBs (with smooth stair step-up & step-down!)
     const prevY = this.pos.y;
+    const wasGrounded = this.grounded;
     this.pos.x += this.vel.x * safeDt;
     this.pos.z += this.vel.z * safeDt;
     this._resolveHorizontal(worldBuilder.colliders);
 
     this.pos.y += this.vel.y * safeDt;
-    const wasGrounded = this.grounded;
     this.grounded = false;
     this.groundCollider = null;
-    this._resolveVertical(worldBuilder.colliders, prevY, worldBuilder);
+    this._resolveVertical(worldBuilder.colliders, prevY, wasGrounded, worldBuilder);
 
     if (!wasGrounded && this.grounded) {
       if (this.audio) this.audio.playLand();
@@ -373,7 +391,13 @@ export class PlayerController {
       }
     }
 
-    if (!this.grounded) {
+    if (this.attackTimer > 0) {
+      this.attackTimer = Math.max(0, this.attackTimer - safeDt);
+    }
+
+    if (this.attackTimer > 0) {
+      this.animState = this.attackAnim || 'attack';
+    } else if (!this.grounded) {
       this.animState = this.vel.y > 0.8 ? 'jump' : 'fall';
     } else if (hSpeed > 0.6) {
       this.animState = 'run';
@@ -383,35 +407,53 @@ export class PlayerController {
       this.animState = 'idle';
     }
 
-    // Sync character transform & procedural animation
+    // Subtle athletic banking lean into sharp turns while running!
+    const targetBank = this.grounded && hSpeed > 2.5 ? THREE.MathUtils.clamp(-turnDelta * 0.16, -0.18, 0.18) : 0;
+    this.bankRoll += (targetBank - this.bankRoll) * (1 - Math.exp(-10 * safeDt));
+
+    // Sync character transform & skeletal animation
     this.character.root.position.copy(this.pos);
     this.character.root.rotation.y = this.facingYaw;
+    this.character.root.rotation.z = this.bankRoll;
     this.character.update(safeDt, this.animState, hSpeed, this.vel.y);
 
     // Update landing shadow blob underneath character
     this._updateShadowBlob(worldBuilder.colliders);
 
-    // Smooth third-person spring camera
-    const targetLook = new THREE.Vector3(this.pos.x, this.pos.y + 1.42, this.pos.z);
+    // Buttery spring-damped third-person camera + gentle sprint FOV widen!
+    const desiredLook = new THREE.Vector3(this.pos.x, this.pos.y + 1.44, this.pos.z);
+    if (this.camLookPos.distanceToSquared(desiredLook) > 400) {
+      this.camLookPos.copy(desiredLook);
+    } else {
+      this.camLookPos.lerp(desiredLook, 1 - Math.exp(-14 * safeDt));
+    }
     const camOffset = new THREE.Vector3(
       -Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist,
       Math.sin(this.camPitch) * this.camDist,
       -Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist
     );
-    const desiredCamPos = targetLook.clone().add(camOffset);
-    this.camera.position.lerp(desiredCamPos, Math.min(1, 12 * safeDt));
-    this.camera.lookAt(targetLook);
+    const desiredCamPos = this.camLookPos.clone().add(camOffset);
+    this.camera.position.lerp(desiredCamPos, 1 - Math.exp(-10.5 * safeDt));
+    this.camera.lookAt(this.camLookPos);
+
+    const targetFov = 56 + Math.min(1, hSpeed / this.sprintSpeed) * 5.5;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-6 * safeDt));
+      this.camera.updateProjectionMatrix();
+    }
 
     return hSpeed;
   }
 
   _resolveHorizontal(colliders) {
+    const STEP_UP_MAX = 0.42;
     for (const c of colliders) {
       if (!c.solid) continue;
-      const p = c.obj.position;
+      const p = c.worldPos || c.obj.position;
       const minY = p.y - c.halfH;
       const maxY = p.y + c.halfH;
-      if (this.pos.y + 0.25 >= maxY || this.pos.y + this.height <= minY) continue;
+      // Allow stepping smoothly up stairs & low curbs (<= 0.42m), block taller walls/pillars!
+      if (this.pos.y + STEP_UP_MAX >= maxY || this.pos.y + this.height <= minY) continue;
 
       const dx = this.pos.x - p.x;
       const dz = this.pos.z - p.z;
@@ -429,33 +471,49 @@ export class PlayerController {
     }
   }
 
-  _resolveVertical(colliders, prevY, worldBuilder) {
+  _resolveVertical(colliders, prevY, wasGrounded, worldBuilder) {
+    const STEP_UP_MAX = 0.42;
+    const STEP_DOWN_MAX = 0.34;
+
+    let bestLandingY = -Infinity;
+    let bestCollider = null;
+    let headCeilingY = Infinity;
+
     for (const c of colliders) {
       if (!c.solid) continue;
-      const p = c.obj.position;
+      const p = c.worldPos || c.obj.position;
       if (
-        Math.abs(this.pos.x - p.x) > c.halfW + this.radius * 0.82 ||
-        Math.abs(this.pos.z - p.z) > c.halfD + this.radius * 0.82
+        Math.abs(this.pos.x - p.x) > c.halfW + this.radius * 0.78 ||
+        Math.abs(this.pos.z - p.z) > c.halfD + this.radius * 0.78
       ) {
         continue;
       }
       const topY = p.y + c.halfH;
       const botY = p.y - c.halfH;
 
-      // Landing on top surface
-      if (this.vel.y <= 0 && prevY >= topY - 0.35 && this.pos.y <= topY + 0.06) {
-        this.pos.y = topY;
-        this.vel.y = 0;
-        this.grounded = true;
-        this.groundCollider = c;
-        if (c.isCrumbling) {
-          worldBuilder.triggerCrumble(c.id);
+      // Landing / stepping smoothly onto the HIGHEST reachable surface under the player
+      if (this.vel.y <= 0 && prevY >= topY - STEP_UP_MAX) {
+        const snapAllowance = wasGrounded ? STEP_DOWN_MAX : 0.08;
+        if (this.pos.y <= topY + snapAllowance && topY > bestLandingY) {
+          bestLandingY = topY;
+          bestCollider = c;
         }
-      } else if (this.vel.y > 0 && prevY + this.height <= botY + 0.2 && this.pos.y + this.height >= botY) {
-        // Head bump
-        this.pos.y = botY - this.height;
-        this.vel.y = 0;
+      } else if (this.vel.y > 0 && prevY + this.height <= botY + 0.22 && this.pos.y + this.height >= botY) {
+        if (botY < headCeilingY) headCeilingY = botY;
       }
+    }
+
+    if (bestCollider) {
+      this.pos.y = bestLandingY;
+      this.vel.y = 0;
+      this.grounded = true;
+      this.groundCollider = bestCollider;
+      if (bestCollider.isCrumbling) {
+        worldBuilder.triggerCrumble(bestCollider.id);
+      }
+    } else if (headCeilingY < Infinity) {
+      this.pos.y = headCeilingY - this.height;
+      this.vel.y = 0;
     }
   }
 
@@ -463,7 +521,7 @@ export class PlayerController {
     let highestBelow = -999;
     for (const c of colliders) {
       if (!c.solid) continue;
-      const p = c.obj.position;
+      const p = c.worldPos || c.obj.position;
       if (
         Math.abs(this.pos.x - p.x) <= c.halfW + 0.25 &&
         Math.abs(this.pos.z - p.z) <= c.halfD + 0.25

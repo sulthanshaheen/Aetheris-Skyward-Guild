@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aetheris 3D Character Studio — Concept Art &amp; .GLB Importer</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b1426;
+      color: #f4f7ff;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.15fr 430px;
+      overflow: hidden;
+    }
+    .viewport-wrap {
+      position: relative;
+      height: 100vh;
+      background: radial-gradient(circle at 50% 35%, #244878, #0d182d);
+    }
+    #studio-canvas { width: 100%; height: 100%; display: block; }
+    .vp-badge {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(11, 20, 38, 0.82);
+      border: 1px solid rgba(240, 196, 92, 0.45);
+      border-radius: 14px;
+      padding: 12px 16px;
+      backdrop-filter: blur(10px);
+    }
+    .vp-badge h1 { font-size: 16px; color: #ffe394; }
+    .vp-badge p { font-size: 12px; color: #b9c9e8; margin-top: 2px; }
+    .vp-anim-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(11, 20, 38, 0.84);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .side {
+      height: 100vh;
+      overflow-y: auto;
+      background: #101b32;
+      border-left: 1px solid rgba(240, 196, 92, 0.28);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 { font-size: 14px; color: #ffe394; }
+    .muted { font-size: 12px; color: #adc0e0; line-height: 1.45; }
+    .concept-img {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      display: block;
+    }
+    .dropzone {
+      border: 2px dashed rgba(92, 245, 224, 0.5);
+      border-radius: 12px;
+      padding: 18px 12px;
+      text-align: center;
+      cursor: pointer;
+      background: rgba(46, 230, 197, 0.06);
+      transition: all 0.15s ease;
+    }
+    .dropzone.over { background: rgba(46, 230, 197, 0.18); border-color: #ffe394; }
+    .btn {
+      background: rgba(255,255,255,0.09);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:hover { background: rgba(255,255,255,0.18); }
+    .btn.primary {
+      background: linear-gradient(135deg, #1d8a94, #f0c45c);
+      color: #0e192d;
+      border: none;
+    }
+    .btn.active { border-color: #ffe394; background: rgba(240, 196, 92, 0.22); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    label.ctrl { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 10px; }
+    input[type="range"] { flex: 1; }
+    #studio-status { font-size: 12px; color: #69f5de; min-height: 18px; }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; overflow: auto; }
+      .viewport-wrap { height: 55vh; }
+      .side { height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport-wrap">
+    <canvas id="studio-canvas"></canvas>
+    <div class="vp-badge">
+      <h1>🎨 Aetheris 3D Character Studio</h1>
+      <p>Seret mouse untuk orbit 360° • Scroll untuk zoom • Drop file <strong>.glb</strong> untuk pratinjau langsung</p>
+    </div>
+    <div class="vp-anim-bar" id="anim-bar">
+      <button class="btn active" data-anim="idle">Idle</button>
+      <button class="btn" data-anim="run">Run</button>
+      <button class="btn" data-anim="jump">Jump</button>
+      <button class="btn" data-anim="emote_wave">👋 Wave</button>
+      <button class="btn" data-anim="emote_cheer">🎉 Cheer</button>
+      <button class="btn" data-anim="emote_dance">💃 Dance</button>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="row" style="justify-content:space-between">
+      <a href="/" class="btn">← Kembali ke Game</a>
+      <span class="muted">Format 3D: <strong>.GLB (Three.js &amp; Godot Ready)</strong></span>
+    </div>
+
+    <div class="card">
+      <h2>1. Concept Art &amp; Turnaround Karakter Dasar</h2>
+      <p class="muted">Gunakan lembar Turnaround 3-sisi A-Pose ini di <strong>Tripo3D / Meshy AI / Hunyuan3D / Blender</strong> untuk menghasilkan model 3D <code>.glb</code> berkualitas AAA.</p>
+      <img class="concept-img" src="/concepts/kael_pathfinder_turnaround.jpg" alt="Character Turnaround Sheet" />
+      <img class="concept-img" src="/concepts/kael_pathfinder_showcase.jpg" alt="Hero Showcase" />
+      <div class="row">
+        <a class="btn primary" href="/concepts/kael_pathfinder_turnaround.jpg" download="hero_turnaround_sheet.jpg" style="flex:1">⬇️ Unduh Turnaround A-Pose</a>
+        <a class="btn" href="/concepts/kael_pathfinder_showcase.jpg" download="hero_showcase.jpg">⬇️ Showcase</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Uji &amp; Pasang Model 3D (.GLB)</h2>
+      <div id="dropzone" class="dropzone">
+        <strong>📦 Tarik &amp; Lepas file .glb di sini</strong>
+        <p class="muted" style="margin-top:4px">atau klik untuk memilih file <code>.glb</code> dari komputermu (maks 35MB)</p>
+        <input id="glb-file-input" type="file" accept=".glb" style="display:none" />
+      </div>
+
+      <label class="ctrl">
+        <span>Rotasi Hadap</span>
+        <select id="sel-yaw" class="btn">
+          <option value="0">0° (Depan +Z)</option>
+          <option value="3.14159">180° (Balik)</option>
+          <option value="1.5708">+90°</option>
+          <option value="-1.5708">-90°</option>
+        </select>
+      </label>
+      <label class="ctrl">
+        <span>Tinggi (<strong id="lbl-height">1.82m</strong>)</span>
+        <input id="rng-height" type="range" min="1.4" max="2.2" step="0.02" value="1.82" />
+      </label>
+      <label class="ctrl">
+        <span>Zelda Sun Rim Glow</span>
+        <input id="chk-cel" type="checkbox" checked />
+      </label>
+
+      <div id="studio-status">Menampilkan model dasar Petualang (Cel-Shaded 3D).</div>
+      <div class="row">
+        <button id="btn-save-glb" class="btn primary" style="flex:1" disabled>💾 Simpan .GLB ke Game</button>
+        <button id="btn-revert-proc" class="btn">↺ Reset</button>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { HumanCharacter, DEFAULT_CUSTOM_AVATAR } from '/js/humanCharacter.js';
+    import { parseGltfArrayBuffer, instantiateGlbCharacter } from '/js/glbCharacterLoader.js';
+
+    const canvas = document.getElementById('studio-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0.4, 1.45, 3.3);
+    HumanCharacter.setActiveCamera(camera);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(0, 1.02, 0);
+    controls.enableDamping = true;
+    controls.minDistance = 1.1;
+    controls.maxDistance = 6.5;
+
+    // Bright BotW studio 3-point lighting
+    scene.add(new THREE.HemisphereLight(0xbbe2ff, 0x4b5c3e, 0.85));
+    const sun = new THREE.DirectionalLight(0xfff5dc, 2.2);
+    sun.position.set(3.5, 6.5, 4.2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x7be8ff, 0.75);
+    rim.position.set(-4, 3, -3.5);
+    scene.add(rim);
+
+    // Pedestal floor
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 1.55, 0.16, 40),
+      new THREE.MeshStandardMaterial({ color: 0x263954, roughness: 0.72, metalness: 0.1 })
+    );
+    floor.position.y = -0.08;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.42, 0.025, 8, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf0c45c, roughness: 0.25, metalness: 0.85 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    scene.add(ring);
+
+    const baseChar = new HumanCharacter({ avatar: DEFAULT_CUSTOM_AVATAR });
+    scene.add(baseChar.root);
+
+    let activeAnim = 'idle';
+    let loadedGlbBuffer = null;
+    let loadedGltf = null;
+    let glbInst = null;
+
+    const statusEl = document.getElementById('studio-status');
+    const btnSave = document.getElementById('btn-save-glb');
+    const selYaw = document.getElementById('sel-yaw');
+    const rngHeight = document.getElementById('rng-height');
+    const lblHeight = document.getElementById('lbl-height');
+    const chkCel = document.getElementById('chk-cel');
+
+    function rebuildGlbPreview() {
+      if (!loadedGltf) return;
+      if (glbInst) scene.remove(glbInst.root);
+      glbInst = instantiateGlbCharacter(loadedGltf, {
+        yaw: Number(selYaw.value) || 0,
+        targetHeight: Number(rngHeight.value) || 1.82,
+        celBoost: chkCel.checked
+      });
+      scene.add(glbInst.root);
+      baseChar.root.visible = false;
+      const clips = glbInst.clipNames.length ? `Clip animasi: ${glbInst.clipNames.join(', ')}` : 'Tanpa clip animasi (pakai gerak prosedural otomatis)';
+      statusEl.textContent = `✅ Model .GLB termuat! ${clips}`;
+    }
+
+    async function handleGlbFile(file) {
+      if (!file) return;
+      statusEl.textContent = '⏳ Memuat model 3D .glb...';
+      try {
+        loadedGlbBuffer = await file.arrayBuffer();
+        loadedGltf = await parseGltfArrayBuffer(loadedGlbBuffer);
+        rebuildGlbPreview();
+        btnSave.disabled = false;
+      } catch (err) {
+        statusEl.textContent = '❌ Gagal membaca file .glb: ' + err.message;
+      }
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('glb-file-input');
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleGlbFile(e.target.files[0]));
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('over'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('over');
+      handleGlbFile(e.dataTransfer.files[0]);
+    });
+
+    selYaw.addEventListener('change', rebuildGlbPreview);
+    chkCel.addEventListener('change', rebuildGlbPreview);
+    rngHeight.addEventListener('input', () => {
+      lblHeight.textContent = Number(rngHeight.value).toFixed(2) + 'm';
+      rebuildGlbPreview();
+    });
+
+    btnSave.addEventListener('click', async () => {
+      if (!loadedGlbBuffer) return;
+      statusEl.textContent = '⏳ Menyimpan ke public/models/kael_pathfinder.glb...';
+      const qs = new URLSearchParams({
+        yaw: selYaw.value,
+        targetHeight: rngHeight.value,
+        celBoost: chkCel.checked ? '1' : '0'
+      });
+      const resp = await fetch(`/api/studio/upload-model/kael_pathfinder?${qs.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: loadedGlbBuffer
+      });
+      const data = await resp.json();
+      statusEl.textContent = resp.ok
+        ? `🎉 Berhasil disimpan ke public/models/kael_pathfinder.glb (${(data.sizeBytes / 1024).toFixed(0)} KB)!`
+        : '❌ ' + (data.error || 'Gagal menyimpan model.');
+    });
+
+    document.getElementById('btn-revert-proc').addEventListener('click', () => {
+      if (glbInst) { scene.remove(glbInst.root); glbInst = null; }
+      loadedGltf = null;
+      loadedGlbBuffer = null;
+      btnSave.disabled = true;
+      baseChar.root.visible = true;
+      statusEl.textContent = 'Menampilkan model dasar Petualang (Cel-Shaded 3D).';
+    });
+
+    document.querySelectorAll('#anim-bar .btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#anim-bar .btn').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        activeAnim = b.dataset.anim;
+      });
+    });
+
+    function resize() {
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const clock = new THREE.Clock();
+    function loop() {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, clock.getDelta());
+      controls.update();
+      const speed = activeAnim === 'run' ? 8.5 : 0;
+      if (glbInst) glbInst.update(dt, activeAnim, speed);
+      else baseChar.update(dt, activeAnim, speed, 0);
+      renderer.render(scene, camera);
+    }
+    loop();
+  </script>
+</body>
+</html>

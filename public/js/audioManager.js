@@ -414,4 +414,50 @@ export class AudioManager {
       this._playPluck(NOTE_FREQ.A5, now + 0.12, 0.45, 0.26, 'triangle', this.sfxGain);
     }
   }
+
+  playSwordSlash() {
+    if (!this.ensureReady() || this.muted) return;
+    this._playNoiseBurst(0.18, 0.24, 2400, 620);
+    this._playToneSlide(520, 210, 0.16, 0.2, 'sawtooth');
+  }
+
+  playMagicShoot() {
+    if (!this.ensureReady() || this.muted) return;
+    this._playToneSlide(780, 1480, 0.14, 0.2, 'sine');
+    this._playNoiseBurst(0.14, 0.12, 3200, 1400);
+  }
+
+  playMonsterHit() {
+    if (!this.ensureReady() || this.muted) return;
+    this._playToneSlide(260, 110, 0.13, 0.26, 'square');
+  }
+
+  playMonsterDefeat() {
+    if (!this.ensureReady() || this.muted) return;
+    const now = this.ctx.currentTime;
+    this._playToneSlide(320, 880, 0.24, 0.24, 'triangle');
+    this._playPluck(NOTE_FREQ.E5, now + 0.08, 0.24, 0.26, 'sine', this.sfxGain);
+    this._playPluck(NOTE_FREQ.C6, now + 0.16, 0.36, 0.28, 'triangle', this.sfxGain);
+  }
+
+  playPlayerHurt() {
+    if (!this.ensureReady() || this.muted) return;
+    this._playToneSlide(220, 95, 0.22, 0.28, 'sawtooth');
+  }
+
+  playPowerUp() {
+    if (!this.ensureReady() || this.muted) return;
+    const now = this.ctx.currentTime;
+    [NOTE_FREQ.C5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.C6].forEach((f, i) => {
+      this._playPluck(f, now + i * 0.055, 0.32, 0.26, 'sine', this.sfxGain);
+    });
+  }
+
+  playShopBuy() {
+    if (!this.ensureReady() || this.muted) return;
+    const now = this.ctx.currentTime;
+    this._playPluck(NOTE_FREQ.G5, now, 0.18, 0.26, 'triangle', this.sfxGain);
+    this._playPluck(NOTE_FREQ.B5, now + 0.08, 0.22, 0.26, 'triangle', this.sfxGain);
+    this._playPluck(NOTE_FREQ.D6 || 1174.66, now + 0.16, 0.38, 0.28, 'sine', this.sfxGain);
+  }
 }

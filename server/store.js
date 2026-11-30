@@ -1,4 +1,5 @@
-// Persistent JSON database + Automatic Random Mission Scheduler for Aetheris: Skyward Guild
+// Persistent JSON database + Accounts/History + Automatic Random Mission Scheduler for Aetheris: Skyward Guild
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { buildHubWorld, SEED_MISSIONS } = require('./data/seedMissions');
@@ -12,122 +13,127 @@ const DB_PATH = path.join(DATA_DIR, 'db.json');
 const AVATAR_CATALOG = [
   {
     id: 'kael_pathfinder',
-    name: 'Kael',
-    role: 'Skyward Pathfinder',
-    icon: '🧭',
-    description: 'Penjelajah pemberani berjubah merah-emas dengan kompas Aether bercahaya.',
+    name: 'Petualang',
+    role: 'Skyward Hero',
+    icon: '🏹',
+    description: 'Pahlawan Langit bertunik Champion biru, Ancient Bow & Quiver, Master Blade, serta Aether Slate di pinggang.',
     hairStyle: 'spiky',
     accessory: 'compass',
     bodyType: 'standard',
-    capeStyle: 'long',
+    capeStyle: 'none',
+    backGear: 'hero_arsenal',
     colors: {
-      tunic: '#1d7a82',
-      tunicTrim: '#e8b954',
-      shirt: '#f4ecd8',
-      cape: '#b32d3b',
-      capeTrim: '#f0c45c',
-      pants: '#2c3548',
-      boots: '#6e472b',
-      gloves: '#5a3a26',
-      hair: '#7a4b2a',
-      skin: '#f2c6a0',
-      eyeIris: '#247a8c'
+      tunic: '#1c85d0',
+      tunicTrim: '#f2e8c9',
+      shirt: '#efe7d2',
+      cape: '#1969a8',
+      capeTrim: '#f2c95c',
+      pants: '#cfc7ad',
+      boots: '#5e3c24',
+      gloves: '#4a3120',
+      hair: '#c9973e',
+      skin: '#f3caa7',
+      eyeIris: '#1ea0e6'
     }
   },
   {
     id: 'lyra_scout',
     name: 'Lyra',
-    role: 'Windrunner Scout',
+    role: 'Windrunner Archer',
     icon: '🍃',
-    description: 'Pramuka angin gesit berkuncir kuda dengan kacamata terbang emas.',
+    description: 'Pemanah Hylian berkuncir emas dengan kacamata terbang, Wind Bow & Quiver panah bercahaya.',
     hairStyle: 'ponytail',
     accessory: 'goggles',
     bodyType: 'slim',
     capeStyle: 'scarf',
+    backGear: 'wind_bow',
     colors: {
-      tunic: '#238a6b',
-      tunicTrim: '#f2cf66',
-      shirt: '#f7f3e3',
-      cape: '#25b8c7',
+      tunic: '#1f8a65',
+      tunicTrim: '#f4d36a',
+      shirt: '#f7f2e0',
+      cape: '#24b4c4',
       capeTrim: '#fff0a8',
-      pants: '#273842',
-      boots: '#7c5332',
-      gloves: '#5e3d24',
-      hair: '#d99838',
+      pants: '#d2cbb6',
+      boots: '#6e472b',
+      gloves: '#52341e',
+      hair: '#dca23c',
       skin: '#f6ceb0',
-      eyeIris: '#26a67b'
+      eyeIris: '#24b37e'
     }
   },
   {
     id: 'ronan_paladin',
     name: 'Ronan',
-    role: 'Sunlit Paladin',
+    role: 'Royal Sky Knight',
     icon: '🛡️',
-    description: 'Ksatria langit berbahu baja emas dengan jubah biru royal megah.',
+    description: 'Ksatria Pengawal Kerajaan berzirah bahu emas, sirklet permata, Royal Claymore & perisai puncak.',
     hairStyle: 'swept_short',
     accessory: 'knight_pauldrons',
     bodyType: 'athletic',
     capeStyle: 'long',
+    backGear: 'paladin_sword',
     colors: {
       tunic: '#e6edf7',
-      tunicTrim: '#f2bd3f',
-      shirt: '#265396',
-      cape: '#1d66c9',
+      tunicTrim: '#f0bc3c',
+      shirt: '#214d91',
+      cape: '#1b5ec2',
       capeTrim: '#ffe078',
-      pants: '#25314a',
-      boots: '#6e4a28',
-      gloves: '#54391f',
-      hair: '#c98e32',
-      skin: '#eec09c',
-      eyeIris: '#2a6fd1'
+      pants: '#28344f',
+      boots: '#634124',
+      gloves: '#4a321d',
+      hair: '#cf9538',
+      skin: '#efc29e',
+      eyeIris: '#2570d9'
     }
   },
   {
     id: 'sora_mage',
     name: 'Sora',
-    role: 'Astral Mage',
+    role: 'Astral Sage',
     icon: '🔮',
-    description: 'Cendekiawan bintang bertopi penyihir langit dengan jubah ungu berkilau.',
+    description: 'Sage Bintang bertopi penyihir langit, jubah konstelasi ungu & tongkat kristal Aether melayang.',
     hairStyle: 'long_bob',
     accessory: 'mage_hat',
     bodyType: 'slim',
     capeStyle: 'long',
+    backGear: 'astral_staff',
     colors: {
       tunic: '#4a2c7a',
-      tunicTrim: '#ffd66b',
-      shirt: '#ebe3ff',
-      cape: '#6a38b8',
+      tunicTrim: '#ffd86b',
+      shirt: '#efe8ff',
+      cape: '#6434b0',
       capeTrim: '#7ce8ff',
-      pants: '#22183a',
-      boots: '#4d336e',
-      gloves: '#3c2954',
-      hair: '#cfe0ff',
-      skin: '#f5d2bc',
+      pants: '#261b42',
+      boots: '#4a316b',
+      gloves: '#3a2654',
+      hair: '#d2e2ff',
+      skin: '#f6d4be',
       eyeIris: '#7c5cff'
     }
   },
   {
     id: 'zayn_strider',
     name: 'Zayn',
-    role: 'Shadow Strider',
+    role: 'Sheikah Strider',
     icon: '⚡',
-    description: 'Pelari parkour bertudung gelap dengan aksen zamrud bercahaya.',
+    description: 'Ninja langit bertudung Sheikah terbuka, masker rune zamrud & sepasang bilah kembar menyilang.',
     hairStyle: 'hooded',
     accessory: 'hood_visor',
     bodyType: 'standard',
     capeStyle: 'scarf',
+    backGear: 'twin_blades',
     colors: {
-      tunic: '#242c42',
+      tunic: '#232c45',
       tunicTrim: '#34f0c8',
-      shirt: '#394463',
-      cape: '#16857d',
+      shirt: '#394666',
+      cape: '#177d78',
       capeTrim: '#7afce3',
-      pants: '#191e2e',
-      boots: '#342d40',
-      gloves: '#252130',
-      hair: '#222636',
-      skin: '#e5b28c',
-      eyeIris: '#2ee6c5'
+      pants: '#1a2033',
+      boots: '#2d283d',
+      gloves: '#231f30',
+      hair: '#22283a',
+      skin: '#e8b994',
+      eyeIris: '#2ef0ce'
     }
   },
   {
@@ -135,23 +141,24 @@ const AVATAR_CATALOG = [
     name: 'Maya',
     role: 'Ember Ranger',
     icon: '🔥',
-    description: 'Penjelajah senja ceria berambut cepol dua dengan selempang petualang.',
+    description: 'Penjelajah api berambut cepol pita emas, Ember Bow, ransel petualang & syal senja berkibar.',
     hairStyle: 'twin_buns',
     accessory: 'ranger_sash',
     bodyType: 'slim',
     capeStyle: 'scarf',
+    backGear: 'ranger_pack',
     colors: {
-      tunic: '#9e2e3c',
-      tunicTrim: '#f2b84b',
-      shirt: '#fae9cf',
-      cape: '#e07a34',
+      tunic: '#a62e3c',
+      tunicTrim: '#f5be4e',
+      shirt: '#faf0d7',
+      cape: '#e37b32',
       capeTrim: '#ffe28a',
-      pants: '#362730',
+      pants: '#3a2a33',
       boots: '#693b24',
       gloves: '#4f2c1b',
-      hair: '#3a221c',
-      skin: '#ebba96',
-      eyeIris: '#c95e24'
+      hair: '#3b221c',
+      skin: '#edbe9a',
+      eyeIris: '#d96926'
     }
   }
 ];
@@ -231,6 +238,132 @@ const COSTUME_CATALOG = [
   }
 ];
 
+// Rich Guild Shop Catalog: Uniforms, 3D Accessories, and Usable Combat Weapons!
+const SHOP_CATALOG = [
+  // === SERAGAM BARU (UNIFORMS) ===
+  {
+    id: 'uni_sky_guardian',
+    category: 'uniform',
+    name: 'Seragam Penjaga Langit',
+    description: 'Tunik biru kerajaan dengan aksen emas berkilau. (+15 Max HP)',
+    price: 120,
+    stats: { maxHpBonus: 15, damageBonus: 0 },
+    outfitStyle: 'champion',
+    colors: { tunic: '#1b64c8', tunicTrim: '#f5cf64', cape: '#124694', pants: '#27344f' }
+  },
+  {
+    id: 'uni_sun_paladin',
+    category: 'uniform',
+    name: 'Zirah Ksatria Surya',
+    description: 'Zirah putih gading dan emas fajar kebanggaan pelindung Guild. (+25 Max HP)',
+    price: 240,
+    stats: { maxHpBonus: 25, damageBonus: 4 },
+    outfitStyle: 'paladin',
+    colors: { tunic: '#eef3fa', tunicTrim: '#f2be42', cape: '#1d5ec4', pants: '#2b3650' }
+  },
+  {
+    id: 'uni_astral_mage',
+    category: 'uniform',
+    name: 'Jubah Cendekiawan Astral',
+    description: 'Jubah bintang ungu-sian penambah kekuatan serangan Aether. (+10 Max HP, +8 DMG)',
+    price: 320,
+    stats: { maxHpBonus: 10, damageBonus: 8 },
+    outfitStyle: 'mage',
+    colors: { tunic: '#4e2c82', tunicTrim: '#6ef2ff', cape: '#6e3bc4', pants: '#211838' }
+  },
+  {
+    id: 'uni_crimson_vanguard',
+    category: 'uniform',
+    name: 'Seragam Pelopor Senja',
+    description: 'Seragam merah marun dan emas milik petarung garis depan. (+30 Max HP, +6 DMG)',
+    price: 400,
+    stats: { maxHpBonus: 30, damageBonus: 6 },
+    outfitStyle: 'sheikah',
+    colors: { tunic: '#a62639', tunicTrim: '#f7c95c', cape: '#6e1624', pants: '#24222c' }
+  },
+
+  // === AKSESORIS 3D (ACCESSORIES) ===
+  {
+    id: 'acc_cloud_goggles',
+    category: 'accessory',
+    name: 'Kacamata Pilot Awan',
+    description: 'Kacamata perunggu berlensa kristal sian di dahi karakter.',
+    price: 100,
+    stats: { speedBonus: 0.06 }
+  },
+  {
+    id: 'acc_aether_crown',
+    category: 'accessory',
+    name: 'Mahkota Emas Aether',
+    description: 'Mahkota emas kuno bertahta kristal Aether bercahaya. (+10 Max HP)',
+    price: 180,
+    stats: { maxHpBonus: 10 }
+  },
+  {
+    id: 'acc_star_halo',
+    category: 'accessory',
+    name: 'Halo Bintang Kuno',
+    description: 'Cincin emas suci yang berputar lembut di atas kepala. (+5 DMG)',
+    price: 250,
+    stats: { damageBonus: 5 }
+  },
+  {
+    id: 'acc_sky_wings',
+    category: 'accessory',
+    name: 'Sayap Kristal Langit',
+    description: 'Sepasang sayap cahaya Aether yang mengepak indah di punggung. (+10% Lari)',
+    price: 360,
+    stats: { speedBonus: 0.10, maxHpBonus: 10 }
+  },
+
+  // === SENJATA TEMPUR (USABLE WEAPONS) ===
+  {
+    id: 'wpn_sky_blade',
+    category: 'weapon',
+    name: 'Pedang Langit',
+    description: 'Pedang petualang bawaan dengan tebasan Aether cepat.',
+    price: 0,
+    backGear: 'hero_arsenal',
+    combat: { kind: 'melee', damage: 24, range: 3.4, cooldown: 0.42, color: '#52fff0' }
+  },
+  {
+    id: 'wpn_wind_bow',
+    category: 'weapon',
+    name: 'Busur Angin',
+    description: 'Menembakkan panah cahaya Aether jarak jauh ke arah monster.',
+    price: 160,
+    backGear: 'wind_bow',
+    combat: { kind: 'ranged', damage: 28, range: 15, cooldown: 0.46, speed: 28, color: '#7dffb3' }
+  },
+  {
+    id: 'wpn_paladin_greatsword',
+    category: 'weapon',
+    name: 'Pedang Suci Paladin',
+    description: 'Pedang besar berkekuatan tebasan emas lebar dan dorongan kuat.',
+    price: 260,
+    backGear: 'paladin_sword',
+    combat: { kind: 'melee', damage: 40, range: 4.1, cooldown: 0.56, color: '#ffd866' }
+  },
+  {
+    id: 'wpn_astral_staff',
+    category: 'weapon',
+    name: 'Tongkat Astral',
+    description: 'Meluncurkan bola energi bintang jarak jauh dengan ledakan area.',
+    price: 340,
+    backGear: 'astral_staff',
+    combat: { kind: 'ranged', damage: 44, range: 17, cooldown: 0.58, speed: 24, splash: 2.8, color: '#c47dff' }
+  },
+  {
+    id: 'wpn_twin_aether',
+    category: 'weapon',
+    name: 'Pedang Kembar Aether',
+    description: 'Tebasan ganda berkecepatan tinggi dengan daya serang tertinggi.',
+    price: 460,
+    backGear: 'twin_blades',
+    combat: { kind: 'melee', damage: 52, range: 3.7, cooldown: 0.34, color: '#38ffe6' }
+  }
+];
+
 function shuffle(arr) {
   const copy = arr.slice();
   for (let i = copy.length - 1; i > 0; i--) {
@@ -247,7 +380,7 @@ function createDefaultDb() {
     missions: SEED_MISSIONS.slice(),
     rotation: {
       slots: 3,
-      intervalMinutes: 30,
+      intervalMinutes: 1,
       cycleNumber: 0,
       activeMissionIds: [],
       lastRotatedAt: 0,
@@ -257,6 +390,8 @@ function createDefaultDb() {
       rewardMultiplier: 1,
       eventBanner: ''
     },
+    accounts: {},
+    sessions: {},
     players: {},
     completions: []
   };
@@ -288,6 +423,15 @@ class GameStore {
   _ensurePoolAndRotation() {
     let changed = false;
 
+    if (!this.db.accounts || typeof this.db.accounts !== 'object') {
+      this.db.accounts = {};
+      changed = true;
+    }
+    if (!this.db.sessions || typeof this.db.sessions !== 'object') {
+      this.db.sessions = {};
+      changed = true;
+    }
+
     // Ensure all 12 built-in seed missions exist in the pool
     const existingIds = new Set(this.db.missions.map((m) => m.id));
     for (const seed of SEED_MISSIONS) {
@@ -300,12 +444,17 @@ class GameStore {
     if (!this.db.rotation) {
       this.db.rotation = {
         slots: 3,
-        intervalMinutes: 30,
+        intervalMinutes: 1,
         cycleNumber: 0,
         activeMissionIds: [],
         lastRotatedAt: 0,
         nextRotationAt: 0
       };
+      changed = true;
+    } else if (this.db.rotation.intervalMinutes !== 1 && !this.db.rotation.userCustomizedInterval) {
+      // Speed up mission rotation to every 1 minute by default!
+      this.db.rotation.intervalMinutes = 1;
+      this.db.rotation.nextRotationAt = Date.now() + 60 * 1000;
       changed = true;
     }
 
@@ -378,7 +527,7 @@ class GameStore {
     }
 
     const now = Date.now();
-    const intervalMs = Math.max(1, Number(this.db.rotation.intervalMinutes) || 30) * 60 * 1000;
+    const intervalMs = Math.max(1, Number(this.db.rotation.intervalMinutes) || 1) * 60 * 1000;
 
     this.db.rotation.activeMissionIds = chosen.map((m) => m.id);
     this.db.rotation.cycleNumber = (this.db.rotation.cycleNumber || 0) + 1;
@@ -404,7 +553,8 @@ class GameStore {
       this.db.rotation.slots = Math.max(1, Math.min(6, Number(slots) || 3));
     }
     if (intervalMinutes !== undefined) {
-      this.db.rotation.intervalMinutes = Math.max(1, Math.min(10080, Number(intervalMinutes) || 30));
+      this.db.rotation.intervalMinutes = Math.max(1, Math.min(10080, Number(intervalMinutes) || 1));
+      this.db.rotation.userCustomizedInterval = true;
     }
     const intervalMs = this.db.rotation.intervalMinutes * 60 * 1000;
     this.db.rotation.nextRotationAt = Date.now() + intervalMs;
@@ -516,6 +666,10 @@ class GameStore {
     return COSTUME_CATALOG;
   }
 
+  getShopCatalog() {
+    return SHOP_CATALOG;
+  }
+
   getAvatars() {
     return AVATAR_CATALOG;
   }
@@ -597,27 +751,321 @@ class GameStore {
     return true;
   }
 
-  getOrCreatePlayer(playerId, username, avatarId) {
+  _sanitizeCustomAvatar(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const pick = (val, allowed, fallback) => (allowed.indexOf(val) !== -1 ? val : fallback);
+    const cleanHex = (val, fallback) => (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val) ? val : fallback);
+    const rc = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
+    const gender = pick(raw.gender, ['male', 'female'], 'male');
+    const rawBody = raw.bodyType === 'athletic' ? 'chubby' : raw.bodyType;
+    const maleHairs = ['male_kael', 'male_beach', 'male_short', 'male_spiky', 'male_parted'];
+    const femaleHairs = ['female_long', 'female_wavy', 'female_ponytail', 'female_bob', 'female_punk'];
+    const allowedHairs = gender === 'female' ? femaleHairs : maleHairs;
+    const defaultHair = gender === 'female' ? 'female_long' : 'male_kael';
+    const defaultBottom = gender === 'female' ? 'pleated_skirt' : 'long_pants';
+    return {
+      id: 'custom_hero',
+      name: 'Petualang',
+      role: 'Skyward Hero',
+      gender: gender,
+      bodyType: pick(rawBody, ['slim', 'standard', 'chubby'], 'standard'),
+      hairStyle: pick(raw.hairStyle, allowedHairs, defaultHair),
+      facialHair: gender === 'female' ? 'none' : pick(raw.facialHair, ['none', 'mustache', 'goatee', 'full_beard'], 'none'),
+      outfitStyle: pick(raw.outfitStyle, ['champion', 'paladin', 'mage', 'sheikah', 'ranger'], 'champion'),
+      bottomStyle: pick(raw.bottomStyle, ['long_pants', 'shorts', 'pleated_skirt', 'long_skirt', 'armored_greaves'], defaultBottom),
+      capeStyle: pick(raw.capeStyle, ['none', 'scarf', 'long'], 'none'),
+      backGear: pick(raw.backGear, ['hero_arsenal', 'master_sword', 'wind_bow', 'paladin_sword', 'astral_staff', 'twin_blades', 'ranger_pack', 'none'], 'hero_arsenal'),
+      colors: {
+        tunic: cleanHex(rc.tunic, '#1c85d0'),
+        tunicTrim: cleanHex(rc.tunicTrim, '#f2e8c9'),
+        shirt: cleanHex(rc.shirt, '#efe7d2'),
+        cape: cleanHex(rc.cape, '#1969a8'),
+        capeTrim: cleanHex(rc.capeTrim, '#f2c95c'),
+        pants: cleanHex(rc.pants, '#5c3c24'),
+        boots: cleanHex(rc.boots, '#5e3c24'),
+        gloves: cleanHex(rc.gloves, '#4a3120'),
+        hair: cleanHex(rc.hair, '#c9973e'),
+        skin: cleanHex(rc.skin, '#f3caa7'),
+        eyeIris: cleanHex(rc.eyeIris, '#1ea0e6')
+      }
+    };
+  }
+
+  _hashPassword(password, salt) {
+    return crypto.scryptSync(String(password), String(salt), 32).toString('hex');
+  }
+
+  _sanitizeUsername(raw) {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+    if (clean.length < 2) throw new Error('Nama akun minimal 2 karakter.');
+    if (!/^[a-zA-Z0-9 _-]+$/.test(clean)) {
+      throw new Error('Nama akun hanya boleh huruf, angka, spasi, garis bawah, atau tanda hubung.');
+    }
+    return clean;
+  }
+
+  _createSessionForPlayer(player) {
+    const token = crypto.randomBytes(24).toString('hex');
+    this.db.sessions[token] = {
+      playerId: player.id,
+      username: player.username,
+      createdAt: new Date().toISOString()
+    };
+    // Keep session table tidy (max 250 active tokens)
+    const keys = Object.keys(this.db.sessions);
+    if (keys.length > 250) {
+      delete this.db.sessions[keys[0]];
+    }
+    this.save();
+    return token;
+  }
+
+  registerAccount(usernameRaw, passwordRaw, customAvatar) {
+    const username = this._sanitizeUsername(usernameRaw);
+    const password = String(passwordRaw || '');
+    if (password.length < 4) {
+      throw new Error('Kata sandi minimal 4 karakter.');
+    }
+    const key = username.toLowerCase();
+    if (this.db.accounts[key]) {
+      throw new Error('Nama akun sudah terdaftar. Silakan masuk dengan kata sandimu.');
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = this._hashPassword(password, salt);
+    const playerId = 'acct-' + crypto.randomBytes(6).toString('hex');
+
+    const player = this.getOrCreatePlayer(playerId, username, 'kael_pathfinder', customAvatar);
+    player.isRegistered = true;
+    player.lastLoginAt = new Date().toISOString();
+
+    this.db.accounts[key] = {
+      usernameLower: key,
+      username,
+      playerId,
+      salt,
+      passwordHash,
+      createdAt: new Date().toISOString()
+    };
+    const token = this._createSessionForPlayer(player);
+    return { token, player };
+  }
+
+  loginAccount(usernameRaw, passwordRaw) {
+    const username = this._sanitizeUsername(usernameRaw);
+    const password = String(passwordRaw || '');
+    const key = username.toLowerCase();
+    const acct = this.db.accounts[key];
+    if (!acct) {
+      throw new Error('Akun tidak ditemukan. Silakan daftar baru terlebih dahulu.');
+    }
+    const computed = this._hashPassword(password, acct.salt);
+    const aBuf = Buffer.from(computed, 'hex');
+    const bBuf = Buffer.from(acct.passwordHash, 'hex');
+    if (aBuf.length !== bBuf.length || !crypto.timingSafeEqual(aBuf, bBuf)) {
+      throw new Error('Kata sandi salah.');
+    }
+    const player = this.getOrCreatePlayer(acct.playerId, acct.username);
+    player.isRegistered = true;
+    player.lastLoginAt = new Date().toISOString();
+    const token = this._createSessionForPlayer(player);
+    return { token, player };
+  }
+
+  getSessionPlayer(token) {
+    if (!token || !this.db.sessions[token]) return null;
+    const sess = this.db.sessions[token];
+    const player = this.db.players[sess.playerId];
+    if (!player) return null;
+    if (!Array.isArray(player.history)) player.history = [];
+    if (this._ensurePlayerShopFields(player)) this.save();
+    return player;
+  }
+
+  logoutSession(token) {
+    if (token && this.db.sessions[token]) {
+      delete this.db.sessions[token];
+      this.save();
+    }
+  }
+
+  getPlayerHistory(playerId) {
+    const player = this.db.players[playerId];
+    if (!player) {
+      return {
+        history: [],
+        completedMissions: {},
+        stats: { totalClears: 0, uniqueMissions: 0, level: 1, xp: 0, coins: 0 }
+      };
+    }
+    const history = Array.isArray(player.history) ? player.history : [];
+    const completed = player.completedMissions || {};
+    let totalClears = 0;
+    const compKeys = Object.keys(completed);
+    for (let i = 0; i < compKeys.length; i++) {
+      totalClears += (completed[compKeys[i]] && completed[compKeys[i]].clears) || 0;
+    }
+    return {
+      history,
+      completedMissions: completed,
+      stats: {
+        totalClears,
+        uniqueMissions: compKeys.length,
+        level: player.level || 1,
+        xp: player.xp || 0,
+        coins: player.coins || 0
+      }
+    };
+  }
+
+  _ensurePlayerShopFields(player) {
+    let changed = false;
+    if (!Array.isArray(player.ownedShopItems)) {
+      player.ownedShopItems = ['wpn_sky_blade'];
+      changed = true;
+    } else if (player.ownedShopItems.indexOf('wpn_sky_blade') === -1) {
+      player.ownedShopItems.unshift('wpn_sky_blade');
+      changed = true;
+    }
+    if (player.equippedWeapon === undefined || !player.equippedWeapon) {
+      player.equippedWeapon = 'wpn_sky_blade';
+      changed = true;
+    }
+    if (player.equippedUniform === undefined) {
+      player.equippedUniform = null;
+      changed = true;
+    }
+    if (player.equippedAccessory === undefined) {
+      player.equippedAccessory = null;
+      changed = true;
+    }
+    if (typeof player.monstersDefeated !== 'number') {
+      player.monstersDefeated = 0;
+      changed = true;
+    }
+    return changed;
+  }
+
+  ensureGmPlayerAccount() {
+    const playerId = 'acct-gamemaster';
+    const player = this.getOrCreatePlayer(playerId, 'GameMaster', 'kael_pathfinder');
+    player.isRegistered = true;
+    player.isGm = true;
+    if (player.coins < 5000) player.coins = 5000;
+    this._ensurePlayerShopFields(player);
+    const token = this._createSessionForPlayer(player);
+    return { token, player };
+  }
+
+  buyShopItem(playerId, itemId) {
+    const player = this.getOrCreatePlayer(playerId);
+    this._ensurePlayerShopFields(player);
+    const item = SHOP_CATALOG.find((x) => x.id === itemId);
+    if (!item) throw new Error('Item toko tidak ditemukan.');
+
+    if (player.ownedShopItems.indexOf(item.id) === -1) {
+      if (player.coins < item.price) {
+        throw new Error(`Koin belum cukup (butuh ${item.price} Koin, kamu punya ${player.coins}).`);
+      }
+      player.coins -= item.price;
+      player.ownedShopItems.push(item.id);
+    }
+
+    // Automatically equip newly bought item!
+    this._applyShopEquip(player, item.category, item.id);
+    this.save();
+    return { player, item };
+  }
+
+  equipShopItem(playerId, category, itemId) {
+    const player = this.getOrCreatePlayer(playerId);
+    this._ensurePlayerShopFields(player);
+    if (!itemId) {
+      if (category === 'uniform') player.equippedUniform = null;
+      else if (category === 'accessory') player.equippedAccessory = null;
+      else if (category === 'weapon') player.equippedWeapon = 'wpn_sky_blade';
+      this.save();
+      return { player };
+    }
+    const item = SHOP_CATALOG.find((x) => x.id === itemId);
+    if (!item) throw new Error('Item toko tidak ditemukan.');
+    if (player.ownedShopItems.indexOf(item.id) === -1) {
+      throw new Error('Item ini belum kamu miliki. Beli terlebih dahulu di Toko Guild.');
+    }
+    this._applyShopEquip(player, item.category, item.id);
+    this.save();
+    return { player, item };
+  }
+
+  _applyShopEquip(player, category, itemId) {
+    const item = SHOP_CATALOG.find((x) => x.id === itemId);
+    if (!item) return;
+    if (category === 'uniform') {
+      player.equippedUniform = item.id;
+      if (player.customAvatar && item.colors) {
+        player.customAvatar.outfitStyle = item.outfitStyle || player.customAvatar.outfitStyle;
+        player.customAvatar.colors = Object.assign({}, player.customAvatar.colors, item.colors);
+      }
+    } else if (category === 'accessory') {
+      player.equippedAccessory = item.id;
+    } else if (category === 'weapon') {
+      player.equippedWeapon = item.id;
+      if (player.customAvatar && item.backGear) {
+        player.customAvatar.backGear = item.backGear;
+      }
+    }
+  }
+
+  recordMonsterDefeat(playerId, baseCoins, baseXp) {
+    const player = this.getOrCreatePlayer(playerId);
+    this._ensurePlayerShopFields(player);
+    const mult = (this.db.serverConfig && this.db.serverConfig.rewardMultiplier) || 1;
+    const coinsEarned = Math.max(5, Math.min(200, Math.round((Number(baseCoins) || 20) * mult)));
+    const xpEarned = Math.max(5, Math.min(200, Math.round((Number(baseXp) || 15) * mult)));
+    player.coins += coinsEarned;
+    player.xp += xpEarned;
+    player.level = 1 + Math.floor(player.xp / 250);
+    player.monstersDefeated = (player.monstersDefeated || 0) + 1;
+    this.save();
+    return { player, coinsEarned, xpEarned };
+  }
+
+  getOrCreatePlayer(playerId, username, avatarId, customAvatar) {
     const id = String(playerId || 'guest-' + Math.random().toString(36).slice(2, 9));
     const validAvatar = AVATAR_CATALOG.find((a) => a.id === avatarId);
+    const cleanCustom = this._sanitizeCustomAvatar(customAvatar);
     if (!this.db.players[id]) {
       this.db.players[id] = {
         id,
-        username: String(username || 'Pathfinder').slice(0, 24),
+        username: String(username || 'Petualang').slice(0, 24),
         avatarId: validAvatar ? validAvatar.id : AVATAR_CATALOG[0].id,
+        customAvatar: cleanCustom || this._sanitizeCustomAvatar({}),
         coins: 50,
         xp: 0,
         level: 1,
         equippedCostume: 'default_avatar',
         unlockedCostumes: ['default_avatar', 'skyward_pathfinder'],
+        ownedShopItems: ['wpn_sky_blade'],
+        equippedUniform: null,
+        equippedAccessory: null,
+        equippedWeapon: 'wpn_sky_blade',
+        monstersDefeated: 0,
         completedMissions: {},
+        history: [],
         createdAt: new Date().toISOString()
       };
       this.save();
     } else {
-      let changed = false;
+      let changed = this._ensurePlayerShopFields(this.db.players[id]);
+      if (!Array.isArray(this.db.players[id].history)) {
+        this.db.players[id].history = [];
+        changed = true;
+      }
       if (!this.db.players[id].avatarId) {
         this.db.players[id].avatarId = AVATAR_CATALOG[0].id;
+        changed = true;
+      }
+      if (!this.db.players[id].customAvatar) {
+        this.db.players[id].customAvatar = this._sanitizeCustomAvatar({});
         changed = true;
       }
       if (username && String(username).trim()) {
@@ -626,6 +1074,11 @@ class GameStore {
       }
       if (validAvatar) {
         this.db.players[id].avatarId = validAvatar.id;
+        this.db.players[id].equippedCostume = 'default_avatar';
+        changed = true;
+      }
+      if (cleanCustom) {
+        this.db.players[id].customAvatar = cleanCustom;
         this.db.players[id].equippedCostume = 'default_avatar';
         changed = true;
       }
@@ -681,12 +1134,29 @@ class GameStore {
       unlockedCostume = mission.reward.costumeUnlock;
     }
 
+    const nowIso = new Date().toISOString();
     const bestTimeMs = prev ? Math.min(prev.bestTimeMs, safeTime) : safeTime;
     player.completedMissions[missionId] = {
+      missionTitle: mission.title,
       bestTimeMs,
       clears: (prev ? prev.clears : 0) + 1,
-      lastClearedAt: new Date().toISOString()
+      lastClearedAt: nowIso
     };
+
+    if (!Array.isArray(player.history)) player.history = [];
+    player.history.unshift({
+      missionId,
+      missionTitle: mission.title,
+      difficulty: mission.difficulty || 'Menengah',
+      timeMs: safeTime,
+      coinsEarned,
+      xpEarned,
+      isFirstClear,
+      at: nowIso
+    });
+    if (player.history.length > 50) {
+      player.history = player.history.slice(0, 50);
+    }
 
     this.db.completions.push({
       playerId: player.id,
@@ -694,7 +1164,7 @@ class GameStore {
       missionId,
       missionTitle: mission.title,
       timeMs: safeTime,
-      at: new Date().toISOString()
+      at: nowIso
     });
     if (this.db.completions.length > 200) {
       this.db.completions = this.db.completions.slice(-200);
@@ -743,4 +1213,4 @@ class GameStore {
   }
 }
 
-module.exports = { GameStore, COSTUME_CATALOG, AVATAR_CATALOG };
+module.exports = { GameStore, COSTUME_CATALOG, AVATAR_CATALOG, SHOP_CATALOG };
