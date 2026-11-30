@@ -21,6 +21,8 @@ const DEFAULT_AVATAR = {
   }
 };
 
+let SHARED_CHAR_TEXTURES = null;
+
 function makeMat(hex, roughness = 0.62, metalness = 0.08, extra = {}) {
   return new THREE.MeshStandardMaterial(
     Object.assign({ color: new THREE.Color(hex), roughness, metalness }, extra)
@@ -35,6 +37,10 @@ function makeMat(hex, roughness = 0.62, metalness = 0.08, extra = {}) {
  * - Flowing cape or agile wind-scarf with dynamic physics
  */
 export class HumanCharacter {
+  static setSharedTextures(textures) {
+    SHARED_CHAR_TEXTURES = textures;
+  }
+
   constructor(options = {}) {
     this.root = new THREE.Group();
     this.rig = new THREE.Group();
@@ -61,33 +67,52 @@ export class HumanCharacter {
 
   _createMaterials() {
     const c = this.colors;
-    this.mats.skin = makeMat(c.skin, 0.58, 0.02);
-    this.mats.hair = makeMat(c.hair, 0.52, 0.08);
-    this.mats.tunic = makeMat(c.tunic, 0.65, 0.08);
-    this.mats.tunicTrim = makeMat(c.tunicTrim, 0.30, 0.66);
-    this.mats.shirt = makeMat(c.shirt, 0.78, 0.02);
-    this.mats.cape = makeMat(c.cape, 0.68, 0.06, { side: THREE.DoubleSide });
-    this.mats.capeTrim = makeMat(c.capeTrim, 0.35, 0.55, { side: THREE.DoubleSide });
-    this.mats.pants = makeMat(c.pants, 0.72, 0.05);
-    this.mats.boots = makeMat(c.boots, 0.55, 0.14);
-    this.mats.gloves = makeMat(c.gloves, 0.6, 0.1);
-    this.mats.leather = makeMat('#5a3922', 0.58, 0.12);
-    this.mats.compassGlow = new THREE.MeshStandardMaterial({
-      color: 0x3ef2df,
+    const fabN = SHARED_CHAR_TEXTURES && SHARED_CHAR_TEXTURES.fabricNormal;
+    const leaN = SHARED_CHAR_TEXTURES && SHARED_CHAR_TEXTURES.leatherNormal;
+    const fabOpt = fabN ? { normalMap: fabN, normalScale: new THREE.Vector2(0.45, 0.45) } : {};
+    const leaOpt = leaN ? { normalMap: leaN, normalScale: new THREE.Vector2(0.65, 0.65) } : {};
+
+    // Natural skin with soft sheen
+    this.mats.skin = makeMat(c.skin, 0.56, 0.02);
+    // Anisotropic-feel silky hair highlight
+    this.mats.hair = makeMat(c.hair, 0.42, 0.12);
+    // Woven adventure cloth (tunic, shirt, cape, trousers)
+    this.mats.tunic = makeMat(c.tunic, 0.72, 0.04, fabOpt);
+    // Brushed gold/brass trims & knight armor (gleams under PMREM sky reflections!)
+    this.mats.tunicTrim = makeMat(c.tunicTrim, 0.22, 0.86);
+    this.mats.shirt = makeMat(c.shirt, 0.80, 0.02, fabOpt);
+    this.mats.cape = makeMat(c.cape, 0.74, 0.04, Object.assign({ side: THREE.DoubleSide }, fabOpt));
+    this.mats.capeTrim = makeMat(c.capeTrim, 0.24, 0.82, { side: THREE.DoubleSide });
+    this.mats.pants = makeMat(c.pants, 0.78, 0.03, fabOpt);
+    // Stitched leather boots, gloves, and utility belt
+    this.mats.boots = makeMat(c.boots, 0.48, 0.12, leaOpt);
+    this.mats.gloves = makeMat(c.gloves, 0.52, 0.10, leaOpt);
+    this.mats.leather = makeMat('#54351e', 0.46, 0.14, leaOpt);
+    // Physical clearcoat glass for glowing Aether compass & eyes!
+    this.mats.compassGlow = new THREE.MeshPhysicalMaterial({
+      color: 0x4af7e4,
       emissive: 0x1ee6d6,
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-      metalness: 0.3
+      emissiveIntensity: 1.25,
+      roughness: 0.08,
+      metalness: 0.15,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05
     });
-    this.mats.eyeWhite = makeMat('#ffffff', 0.25, 0.0);
-    this.mats.eyeIris = makeMat(c.eyeIris || '#247a8c', 0.2, 0.15);
-    this.mats.eyePupil = makeMat('#161b26', 0.1, 0.1);
-    this.mats.goggleLens = new THREE.MeshStandardMaterial({
+    this.mats.eyeWhite = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 1.0 });
+    this.mats.eyeIris = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(c.eyeIris || '#247a8c'),
+      roughness: 0.1,
+      metalness: 0.12,
+      clearcoat: 1.0
+    });
+    this.mats.eyePupil = makeMat('#111622', 0.08, 0.1);
+    this.mats.goggleLens = new THREE.MeshPhysicalMaterial({
       color: 0x7ef7ff,
       emissive: 0x1cb8cc,
-      emissiveIntensity: 0.75,
-      roughness: 0.12,
-      metalness: 0.5
+      emissiveIntensity: 0.65,
+      roughness: 0.06,
+      metalness: 0.35,
+      clearcoat: 1.0
     });
   }
 

@@ -58,8 +58,9 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 450);
 
 const textures = createProceduralTextures();
+HumanCharacter.setSharedTextures(textures);
 const audio = new AudioManager();
-const skyEnv = new SkyEnvironment(scene, textures);
+const skyEnv = new SkyEnvironment(scene, textures, renderer);
 const particles = new ParticleSystem(scene, textures.glow);
 const worldBuilder = new WorldBuilder(scene, textures);
 const npcManager = new NpcManager(scene);
@@ -67,6 +68,9 @@ const localCharacter = new HumanCharacter();
 const controller = new PlayerController(localCharacter, camera, canvas, textures.shadow, particles, audio);
 controller.attachToScene(scene);
 const mobileControls = new MobileControls(controller);
+
+// Expose renderer & scene for lighting/PBR verification probes
+Object.assign(window, { renderer, scene });
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -445,7 +449,7 @@ function updateOnlineCounter(count) {
 function updateEventBadge() {
   const pill = document.getElementById('hud-event-pill');
   const mult = (state.serverConfig && state.serverConfig.rewardMultiplier) || 1;
-  if (mult > 1) {
+  if (mult > 1 && state.hasEnteredGame) {
     const label = state.serverConfig.eventBanner ? `⚡ ${mult}x ${state.serverConfig.eventBanner}` : `⚡ ${mult}x BONUS`;
     pill.textContent = label;
     pill.classList.remove('hidden');
@@ -1260,6 +1264,7 @@ function bindUI() {
     controller.facingYaw = Math.PI;
     controller.camYaw = Math.PI;
     updateProfileHUD();
+    updateEventBadge();
     renderMissionBoard();
     updateRotationBanner();
     renderWardrobe();
