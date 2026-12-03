@@ -1,15 +1,14 @@
 {
   "name": "aetheris-skyward-guild",
-  "version": "1.0.0",
-  "description": "Aetheris: Skyward Guild — Stylized 3D Web Adventure Obby/Parkour with Multiplayer & Live-Updatable Mission Engine",
-  "main": "server/index.js",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aetheris: Skyward Guild — Stylized 3D Web Adventure Obby/Parkour & Boss Combat on Cloudflare Workers + Durable Objects",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
-  "dependencies": {
-    "express": "4.18.2",
-    "socket.io": "4.5.4",
-    "three": "0.160.0"
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }

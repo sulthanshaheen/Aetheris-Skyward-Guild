@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aetheris-skyward-guild",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/ws", "/health"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AETHERIS_GUILD",
+        "class_name": "AetherisGuildDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["AetherisGuildDO"]
+    }
+  ],
+  "vars": {
+    "GM_USER": "gamemaster"
+  }
+}

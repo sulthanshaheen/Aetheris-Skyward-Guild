@@ -1097,4 +1097,4 @@ const SEED_MISSIONS = [
   })
 ];
 
-module.exports = { THEMES, buildHubWorld, SEED_MISSIONS };
+export { THEMES, buildHubWorld, SEED_MISSIONS };

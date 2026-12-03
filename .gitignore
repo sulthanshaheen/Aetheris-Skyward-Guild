@@ -1,6 +1,6 @@
 node_modules/
-server/data/db.json
-server/data/*.tmp
-.env
+.wrangler/
+.dev.vars
+data/
 .DS_Store
 *.log

@@ -1,45 +1,39 @@
 # Aetheris: Skyward Guild
 
-> **by SulthanShaheen** · Live Demo: [https://aetheris-skyward-guild.fly.dev/](https://aetheris-skyward-guild.fly.dev/)
+> **by SulthanShaheen** · Live Game: [https://aetheris-skyward-guild.sulthanshaheen.workers.dev/](https://aetheris-skyward-guild.sulthanshaheen.workers.dev/)
 
-Game Web 3D petualangan **Obby / Parkour, Pertarungan Monster, & Misi Langit** berbasis **Three.js** dan **Socket.IO** dengan dukungan **Multiplayer Online Realtime**, **Kustomisasi Karakter 3D Modular**, **Toko Guild**, **Riwayat Progres Tersimpan di Server**, serta **PWA Mode Lanskap untuk Ponsel**.
+Game Web 3D petualangan **Obby / Parkour, Pertarungan Monster & Raja Monster, Monster Pet, & Misi Langit** berbasis **Three.js** dan **Cloudflare Workers + Durable Objects (SQLite & WebSocket Hibernation)** dengan dukungan **Multiplayer Online Realtime**, **Kustomisasi Karakter 3D Modular**, **Toko Guild**, **Riwayat Progres Tersimpan Permanen**, serta **PWA Mode Lanskap untuk Ponsel**.
 
 ---
 
 ## Fitur Utama
 
 ### 1. Splashscreen, Akun Server, & Riwayat Petualangan
-- **Splashscreen Berlogo:** Animasi pembuka berlogo crest **AETHERIS · Skyward Guild · by SulthanShaheen** lengkap dengan loading bar progresif.
-- **Halaman Masuk & Daftar Terpisah:** Pemain masuk atau mendaftar akun (*username* & kata sandi terenkripsi `scrypt`) sebelum menuju Lobi Karakter.
-- **Penyimpanan Permanen di Server:** Level, XP, koin, desain karakter 3D, item Toko Guild, serta catatan riwayat penyelesaian misi (*waktu tempuh terbaik, koin, XP, tanggal*) tersimpan di server dan otomatis termuat saat kembali bermain.
+- **Splashscreen Berlogo:** Animasi pembuka berlogo crest **AETHERIS · Skyward Guild · by SulthanShaheen** lengkap dengan loading bar progresif (tidak pernah tertutup prompt rotasi di ponsel).
+- **Halaman Masuk & Daftar Terpisah:** Pemain masuk atau mendaftar akun (*username* & kata sandi terenkripsi Web Crypto **PBKDF2-SHA256**) sebelum menuju Lobi Karakter.
+- **Penyimpanan Permanen di Cloudflare Durable Object SQLite:** Level, XP, koin, desain karakter 3D, item Toko Guild, serta riwayat penyelesaian misi tersimpan permanen di SQLite Durable Object.
 
-### 2. Lobi Kustomisasi Karakter 3D Modular
-- Pengaturan karakter dilakukan khusus di **Lobi Awal** dengan tampilan live 3D dan tombol panah **`‹` / `›`** serta pratinjau kamera (**Penuh**, **Wajah**, **Punggung**) dan uji animasi.
-- Menggunakan aset 3D modular **Blender/GLB** dan sistem animasi skeletal penuh (**Universal Animation Library**) dengan perbedaan pose & proporsi antara karakter **Pria** dan **Wanita** (`Kurus`, `Sedang`, `Gemuk`), pilihan rambut terpisah per gender, atasan, bawahan (celana/rok/zirah), jubah, serta senjata punggung.
+### 2. Lobi Kustomisasi Karakter 3D Modular (Zero AI Slop)
+- Pengaturan karakter dilakukan khusus di **Lobi Awal** dengan tampilan live 3D, bilah kontrol kamera minimalis (`Penuh | Wajah | Punggung`), tombol putar & pratinjau pose, serta desain responsif khusus **Mobile Lanskap**.
+- Pemain baru memulai dengan tampilan sederhana (**Tunik Petualang** & **Pedang Langit**) lalu membuka variasi zirah, jubah, senjata kuat, dan Monster Pet melalui **Toko Skyward Guild**.
 
-### 3. Dunia 3D Kepulauan Langit & Rotasi Misi Per Menit
-- **Skyward Guild Hub:** Alun-alun batu Kompas Emas Aether, tangga batu padat menuju 3 Gerbang Portal Misi, Kolam Mata Air & Air Terjun tebing beranimasi, Rumah Kincir Angin berputar, Gazebo Observatorium Astral, lentera & panji berkibar, pohon Zamrud/Sakura/Emas, serta padang rumput `InstancedMesh` yang bergoyang mengikuti angin.
-- **12 Misi Parkour & Rotasi Otomatis Tiap 1 Menit:** Server merotasi 3 misi aktif secara otomatis setiap **1 menit** dan langsung menyinkronkan 3 Gerbang Portal di Hub secara realtime ke seluruh pemain.
-- **HUD Minimalis & Interaksi Diegetik:** Akses misi langsung melalui Gerbang Portal atau **Master Eldrin** (`F`); akses Toko, Riwayat Petualangan, dan Papan Kehormatan melalui **Kapten Velia** (`F`) atau Lobi.
+### 3. Dunia 3D Kepulauan Langit & 32 Misi Variatif (Rotasi Tiap 1 Menit)
+- **Skyward Guild Hub:** Alun-alun batu Kompas Emas Aether, tangga batu padat menuju 3 Gerbang Portal Misi, Kolam Mata Air & Air Terjun tebing beranimasi, Rumah Kincir Angin, Gazebo Observatorium Astral, dan padang rumput `InstancedMesh` bergoyang angin.
+- **32 Misi Parkour & Boss Raid Teraudit:** Mencakup 6 misi Boss Raid, menara spiral 360°, rute cabang kembar, pulau gravitasi bulan, labirin rune ganda, geyser berantai, lintasan batu runtuh, hingga cincin awan — seluruh 32 misi teraudit matematis dapat diselesaikan dengan nyaman tanpa wajib Sprint.
+- **Rotasi Otomatis Tiap 1 Menit:** Didorong oleh **Cloudflare Durable Object Alarms** dan langsung menyinkronkan 3 Gerbang Portal di Hub secara realtime ke seluruh pemain.
 
-### 4. Senjata Tempur Aktif, Monster 3D, & Power-Up
-- **Pertarungan Real-Time:** Senjata benar-benar digunakan untuk menyerang (*tebasan energi melee* maupun *proyektil jarak jauh* seperti Busur Angin & ledakan area Tongkat Astral).
-- **3 Jenis Monster 3D:** *Slime Aether Korup*, *Wraith Bayangan Langit*, dan *Golem Batu Kuno* — lengkap dengan AI patroli/kejar, HP bar mengambang, knockback, angka damage, serta hadiah koin & XP tersimpan ke server.
-- **3 Item Power-Up 3D:**
-  - **Kristal Amarah:** `2×` Damage serangan selama 15 detik (+ aura emas).
-  - **Perisai Aether:** Kebal serangan & memantulkan damage selama 12 detik (+ kubah pelindung).
-  - **Eliksir Angin:** Memulihkan `+40 HP` & meningkatkan kecepatan gerak/serang `+35%` selama 15 detik.
+### 4. Raja Monster, Senjata Tempur Aktif, Power-Up, & Monster Pet 3D
+- **2 Raja Monster (Boss Raid):** *Titan Aether Korup* (340 HP, serangan gelombang kejut *Ground Slam*) & *Arch-Wraith Eclipse* (280 HP, tembakan 3 bola bayangan) lengkap dengan **Boss HP Bar**.
+- **3 Jenis Monster 3D & 3 Item Power-Up:** *Slime Aether Korup*, *Wraith Bayangan Langit*, *Golem Batu Kuno* serta *Kristal Amarah* (`2×` DMG), *Perisai Aether* (Kebal & Pantul), dan *Eliksir Angin* (`+40 HP` & `+22%` cepat).
+- **Toko Skyward Guild:**
+  - **Seragam & Zirah (5 variasi):** Membuka model 3D zirah/jubah baru, warna pakaian, serta bonus Max HP & Damage.
+  - **Aksesoris 3D (4 variasi):** Kacamata Pilot, Mahkota Emas, Halo Bintang, dan Sayap Kristal Langit.
+  - **Senjata Tempur (6 tingkatan, `24`–`95 DMG`):** *Pedang Langit* (pemula), *Busur Angin*, *Pedang Suci Paladin*, *Tongkat Astral* (AoE), *Arsenal Legenda Guild*, dan *Pedang Kembar Aether*.
+  - **Monster Pet Pendamping (4 variasi, wajib dibeli di Toko):** *Puff Slime Zamrud* (`90 Koin`), *Rubah Angin Aether*, *Naga Langit Mini*, dan *Burung Hantu Astral* (`+5 HP/5 dtk`) yang otomatis menyerang monster/Boss dan menarik Relik Aether di dekatmu!
 
-### 5. Toko Skyward Guild
-Tukarkan koin hasil misi & mengalahkan monster di **Toko Guild** (tersedia di Lobi & lewat Kapten Velia):
-- **Seragam Baru:** *Seragam Penjaga Langit*, *Zirah Ksatria Surya*, *Jubah Cendekiawan Astral*, *Seragam Pelopor Senja* (bonus Max HP & Damage).
-- **Aksesoris 3D:** *Kacamata Pilot Awan*, *Mahkota Emas Aether*, *Halo Bintang Kuno*, dan *Sayap Kristal Langit* yang terpasang langsung di model 3D karakter.
-- **Senjata Tempur:** *Pedang Langit*, *Busur Angin*, *Pedang Suci Paladin*, *Tongkat Astral*, dan *Pedang Kembar Aether*.
-
-### 6. Kamera Auto-Follow, Multiplayer Realtime, & Mode Lanskap Ponsel
-- **Smart Auto-Follow Camera:** Kamera otomatis berputar mulus mengikuti arah gerak karakter, dan memberi jeda otomatis saat pemain menggeser kamera secara manual.
-- **Multiplayer Socket.IO:** Sinkronisasi karakter, animasi, emote, chat ruangan, dan mekanik jembatan cahaya co-op.
-- **PWA & Ponsel Lanskap:** Mendukung *Install to Home Screen*, kunci orientasi lanskap otomatis (`manifest.webmanifest` + Screen Orientation API), layar panduan putar ponsel saat potret, serta kontrol sentuh **Virtual Joystick** + tombol **Serang / Lari / Lompat**.
+### 5. Kontrol Presisi, Kamera Auto-Follow, Multiplayer Realtime, & PWA Mobile
+- **Kontrol Nyaman & Presisi:** Kecepatan gerak terkalibrasi (`5.8 m/s` jalan, `8.2 m/s` sprint), pengereman mantap, kurva analog joystick halus, dan kamera auto-follow yang stabil saat melompat.
+- **Multiplayer WebSocket Hibernation:** Sinkronisasi karakter, animasi, emote, chat ruangan, dan mekanik jembatan cahaya co-op langsung di edge Cloudflare.
 
 ---
 
@@ -57,77 +51,65 @@ Tukarkan koin hasil misi & mengalahkan monster di **Toko Guild** (tersedia di Lo
 
 ---
 
-## Menjalankan Secara Lokal
-
-```bash
-npm install
-npm start
-```
-
-Buka browser ke `http://localhost:3000`. Buka beberapa tab untuk menguji multiplayer realtime.
-
-### Panel Game Master
-Akun Game Master dapat masuk langsung melalui **halaman Login utama** (tidak ada tombol GM di HUD pemain biasa). Kredensial dapat dikonfigurasi melalui *environment variable*:
-
-```bash
-GM_USER=gamemaster GM_SECRET=kata-sandi-rahasia npm start
-```
-
-Di dalam **Panel Game Master**, admin dapat:
-- Mengatur jumlah slot misi aktif, interval rotasi otomatis, dan memutar rotasi instan.
-- Membuat atau mengedit peta misi secara visual (**Editor Map Visual**).
-- Menyiarkan pengumuman global, mengaktifkan event pengganda koin/XP (`1.5x`–`3x`), mengirim hadiah koin, atau memanggil pemain ke Hub.
-
----
-
 ## Struktur Proyek
 
 ```text
-├── server/
-│   ├── index.js              # Express REST API, Auth/GM, Shop, & Socket.IO Multiplayer
-│   ├── store.js              # Database JSON persisten, akun, riwayat, toko, & rotasi misi
-│   └── data/seedMissions.js  # Definisi Skyward Guild Hub & 12 misi parkour
+├── worker/
+│   ├── index.js              # Cloudflare Worker entrypoint & AetherisGuildDO (WebSocket Hibernation + Alarm)
+│   ├── guildState.js         # Store SQLite persisten (akun PBKDF2, riwayat, Toko, rotasi misi, & GM)
+│   ├── seedMissions.js       # Definisi Skyward Guild Hub & 32 misi parkour + Boss Raid
+│   ├── catalogs.js           # Katalog Avatar, Seragam, Aksesoris 3D, Senjata, & Monster Pet
+│   └── modelsManifest.js     # Manifest statis aset model .glb & konsep
 ├── public/
-│   ├── index.html            # Splashscreen, halaman Login, Lobi 3D, HUD, & Modal
+│   ├── index.html            # Splashscreen, Login, Lobi 3D, HUD, & Modal
+│   ├── _headers              # Header cache & MIME Cloudflare Workers Static Assets
 │   ├── css/style.css         # Styling game UI & layout responsif ponsel lanskap
 │   ├── manifest.webmanifest  # Konfigurasi PWA (orientation: landscape)
 │   ├── sw.js                 # Service Worker PWA
+│   ├── vendor/three/         # Runtime Three.js & Draco decoder
 │   ├── models/               # Model 3D karakter modular (.glb), senjata, & animasi UAL
 │   └── js/
-│       ├── main.js           # Alur layar, integrasi API/Socket, & game loop utama
+│       ├── wsClient.js       # Klien WebSocket native (terhubung ke Durable Object /ws)
+│       ├── main.js           # Alur layar, integrasi API/WebSocket, & game loop utama
 │       ├── humanCharacter.js # Karakter 3D modular, retarget animasi, & aksesoris toko
+│       ├── petCompanion.js   # Pendamping 3D Monster Pet (auto-attack, magnet relik, heal)
 │       ├── worldBuilder.js   # Builder pulau 3D, landmark Hub, collider, & rumput angin
 │       ├── skyEnvironment.js # Shader langit dinamis, awan, kepulauan jauh, & burung
-│       ├── combatManager.js  # Sistem monster 3D, senjata melee/ranged, & Power-Up
-│       ├── playerController.js # Kontroler gerak, tangga step-up, & kamera auto-follow
+│       ├── combatManager.js  # Sistem monster 3D, Boss Raid, senjata melee/ranged, & Power-Up
+│       ├── playerController.js # Kontroler gerak presisi, tangga step-up, & kamera auto-follow
 │       ├── npcManager.js     # NPC Hub (Master Eldrin & Kapten Velia)
 │       ├── audioManager.js   # Mesin musik latar & efek suara prosedural Web Audio
-│       ├── mobileControls.js # Virtual joystick, tombol sentuh, & kunci mode lanskap
+│       ├── mobileControls.js # Virtual joystick analog, tombol sentuh, & kunci mode lanskap
 │       └── gmMapEditor.js    # Editor map visual untuk Game Master
-├── Dockerfile
-└── fly.toml                  # Konfigurasi Fly.io + Persistent Volume (/data)
+├── wrangler.jsonc            # Konfigurasi Cloudflare Workers, Static Assets, & SQLite Durable Object
+└── package.json
 ```
 
 ---
 
-## Deploy ke Fly.io
+## Pengembangan Lokal & Deploy ke Cloudflare Workers
 
-Proyek ini menggunakan `Dockerfile` dan `fly.toml` dengan **Persistent Volume** (`DATA_DIR=/data`) agar data akun, riwayat misi, dan pengaturan GM tetap tersimpan permanen.
+Proyek ini berjalan 100% di **Cloudflare Workers Free Plan** (menggunakan **Workers Static Assets** + **SQLite Durable Objects** + **WebSocket Hibernation API**).
 
 ```bash
-# 1. Buat volume persisten (sesuaikan region mesin aplikasi)
-fly volumes create aetheris_data --region sin --size 1
+# Membutuhkan Node.js 20+
+npm install
 
-# 2. (Opsional) Atur kredensial Game Master produksi
-fly secrets set GM_USER=gamemaster GM_SECRET=kata-sandi-rahasiamu
+# Jalankan secara lokal (Worker + Durable Object SQLite + Static Assets)
+npm run dev
 
-# 3. Deploy ke Fly.io
-fly deploy --remote-only
+# (Opsional) Atur kata sandi Game Master produksi sebagai Wrangler Secret
+npx wrangler secret put GM_SECRET
+
+# Deploy ke Cloudflare Workers
+npm run deploy
 ```
+
+Kamu juga dapat menghubungkan repositori GitHub ini ke **Cloudflare Workers Builds** agar setiap `git push` ke `main` otomatis ter-deploy ke Cloudflare.
 
 ---
 
 ## Teknologi & Kredit Aset
 - **3D & Audio:** [Three.js](https://threejs.org/) & Web Audio API (prosedural).
-- **Backend & Realtime:** Node.js, Express, Socket.IO.
+- **Backend, Edge CDN, & Realtime:** Cloudflare Workers, Workers Static Assets, & SQLite Durable Objects (WebSocket Hibernation + Alarms).
 - **Model Karakter & Animasi:** Aset 3D modular & Universal Animation Library berlisensi **CC0 (Public Domain)** dari [Quaternius](https://quaternius.com/).

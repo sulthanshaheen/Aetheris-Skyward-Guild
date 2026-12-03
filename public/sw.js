@@ -1,5 +1,5 @@
 // Aetheris: Skyward Guild — Service Worker (PWA)
-const CACHE_NAME = 'aetheris-pwa-v36';
+const CACHE_NAME = 'aetheris-pwa-v37';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/vendor/three/build/three.module.js',
+  '/js/wsClient.js',
   '/js/main.js',
   '/js/textures.js',
   '/js/skyEnvironment.js',
@@ -43,11 +44,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Never intercept realtime Socket.IO, API calls, or non-GET requests
+  // Never intercept realtime WebSocket, API calls, or non-GET requests
   if (
     event.request.method !== 'GET' ||
     url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/socket.io/') ||
+    url.pathname.startsWith('/ws') ||
     url.pathname === '/health'
   ) {
     return;
