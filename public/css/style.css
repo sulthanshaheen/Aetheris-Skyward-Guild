@@ -1815,63 +1815,99 @@ body::after {
   transform: scale(0.95);
 }
 
-.stage-dock {
-  width: 100%;
-  max-width: 640px;
+.stage-clean-bar {
   align-self: center;
-  padding: 13px 16px;
-  pointer-events: auto;
-}
-
-.stage-dock-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 14px;
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: rgba(11, 19, 34, 0.72);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  pointer-events: auto;
+  max-width: 100%;
 }
-
-.stage-dock .spotlight-name {
-  font-size: 20px;
-  line-height: 1.15;
-}
-.stage-dock .spotlight-role {
-  font-size: 12px;
-  margin-bottom: 0;
-}
-
-.stage-cam-controls {
+.stage-hero-id {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
-
-.cam-pill-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e6eefc;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 11px;
+.stage-clean-bar .spotlight-name {
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fffaf0;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.stage-seg-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(5, 10, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  gap: 2px;
+}
+.stage-seg-btn {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 7px;
+  padding: 5px 11px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
 }
-.cam-pill-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: var(--gold);
+.stage-seg-btn:hover {
+  color: #fff9eb;
 }
-.cam-pill-btn.active {
-  background: linear-gradient(135deg, rgba(29, 138, 148, 0.65), rgba(56, 240, 216, 0.25));
+.stage-seg-btn.active {
+  background: rgba(243, 204, 108, 0.22);
+  color: #fff6dc;
+  box-shadow: inset 0 0 0 1px rgba(243, 204, 108, 0.52);
+}
+.stage-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stage-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6eefc;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.stage-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(243, 204, 108, 0.55);
+  color: #fff9eb;
+}
+.stage-icon-btn.active {
+  background: rgba(56, 240, 216, 0.22);
   border-color: var(--teal);
   color: #ffffff;
-}
-
-.stage-dock .spotlight-hint {
-  margin-top: 7px;
-  font-size: 11px;
-  opacity: 0.92;
 }
 
 /* Sims-Style Left/Right Arrow Stepper Rows */
@@ -2154,7 +2190,8 @@ body::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .auth-logged-title {
   display: flex;
@@ -2929,29 +2966,73 @@ body::after {
 .rotate-overlay {
   position: fixed;
   inset: 0;
-  z-index: 260;
+  z-index: 180;
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: radial-gradient(circle at 50% 35%, rgba(20, 52, 94, 0.96), rgba(7, 14, 28, 0.98));
-  backdrop-filter: blur(14px);
+  padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 24%, #183f72 0%, #0b1830 58%, #060d1c 100%);
+}
+.rotate-shell {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+.rotate-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rotate-brand-emblem {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(243, 204, 108, 0.52);
+  background: radial-gradient(circle, rgba(243, 204, 108, 0.2), rgba(14, 30, 58, 0.45));
+  display: grid;
+  place-items: center;
+  color: #f4cf6e;
+  margin-bottom: 10px;
+  box-shadow: 0 0 28px rgba(243, 204, 108, 0.24);
+}
+.rotate-brand-emblem svg {
+  width: 26px;
+  height: 26px;
+}
+.rotate-brand-title {
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  margin-left: 6px;
+  color: #fffbf2;
+}
+.rotate-brand-sub {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: 2.6px;
+  color: #f3cc6c;
+  font-weight: 600;
 }
 .rotate-card {
-  max-width: 340px;
+  width: 100%;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 28px 22px;
+  gap: 10px;
+  padding: 22px 20px;
   border-radius: 18px;
-  background: rgba(12, 22, 39, 0.86);
-  border: 1px solid rgba(243, 204, 108, 0.42);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+  background: rgba(12, 22, 39, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
 }
 .rotate-phone-icon {
-  width: 68px;
-  height: 68px;
+  width: 58px;
+  height: 58px;
   color: #fff8e6;
   animation: phoneTilt 2.2s ease-in-out infinite;
 }
@@ -2962,16 +3043,16 @@ body::after {
 }
 .rotate-card h2 {
   font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
-  font-size: 20px;
+  font-size: 18px;
   color: #fffbf0;
 }
 .rotate-card p {
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--muted);
 }
 .rotate-card .btn-enter-game {
-  margin-top: 6px;
+  margin-top: 4px;
   width: 100%;
 }
 
@@ -2979,74 +3060,171 @@ body::after {
 @media (max-height: 520px) and (orientation: landscape) {
   .entry-screen.sims-cas-screen {
     flex-direction: row !important;
+    align-items: stretch !important;
     padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)) !important;
     gap: 10px !important;
+    overflow: hidden;
   }
   .entry-stage-area {
     flex: 1;
+    width: auto !important;
+    min-width: 0;
     min-height: 0 !important;
-    height: 100%;
+    height: calc(100dvh - 16px);
+    padding: 2px 4px;
+  }
+  .minimal-crest .crest-svg {
+    width: 22px;
+    height: 22px;
   }
   .minimal-crest h1 {
-    font-size: 15px;
-    letter-spacing: 2px;
+    font-size: 14px;
+    letter-spacing: 2.2px;
   }
   .minimal-crest p {
-    font-size: 9px;
+    font-size: 8.5px;
+    letter-spacing: 1.1px;
   }
   .stage-nav-arrow {
-    width: 38px;
-    height: 38px;
-    font-size: 24px;
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
   }
-  .stage-active-pill {
-    padding: 3px 10px;
+  .stage-clean-bar {
+    padding: 5px 9px;
+    gap: 8px;
+    border-radius: 12px;
   }
-  #stage-active-label {
-    font-size: 11px;
+  .stage-clean-bar .spotlight-name {
+    font-size: 13.5px;
+    max-width: 105px;
   }
-  .stage-dock {
-    padding: 7px 10px !important;
+  .stage-seg-btn {
+    padding: 4px 7px;
+    font-size: 10.5px;
   }
-  .stage-dock .spotlight-name {
-    font-size: 15px;
+  .stage-icon-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 11.5px;
+    border-radius: 7px;
   }
-  .stage-dock .spotlight-hint,
-  .showcase-anim-bar {
-    display: none;
-  }
+
+  /* Zero-double-scroll Flex Column Lobby Panel on Mobile Landscape! */
   .sims-panel {
-    width: min(350px, 46vw) !important;
-    max-height: calc(100vh - 16px) !important;
+    width: min(370px, 50vw) !important;
+    height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
     padding: 8px 10px !important;
-    overflow-y: auto;
-    overflow-x: hidden;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    gap: 6px;
+  }
+  .account-box {
+    padding: 6px 8px;
+    margin-bottom: 0;
+    flex-shrink: 0;
   }
   .auth-logged-card {
     flex-wrap: wrap;
     gap: 5px;
   }
+  .auth-logged-title {
+    font-size: 12.5px;
+  }
+  .auth-logged-meta {
+    font-size: 10px;
+  }
   .auth-logged-btns {
+    display: flex;
     flex-wrap: wrap;
     gap: 4px;
   }
+  .auth-logged-btns .mini-btn {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+  .sims-panel .entry-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 6px;
+  }
+  .sims-panel .creator-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 5px;
+  }
+  .creator-header-row {
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .creator-header-row .mini-btn {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+  .creator-tabs {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .creator-tab {
+    padding: 5px 4px;
+    font-size: 11px;
+  }
   .sims-stepper-list {
-    max-height: 140px !important;
+    flex: 1;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 6px !important;
+    gap: 6px !important;
   }
-  .account-box {
+  .sims-row {
     padding: 6px 8px;
-    margin-bottom: 6px;
+    gap: 4px;
   }
+  .sims-row-head {
+    font-size: 10.5px;
+  }
+  .sims-stepper {
+    grid-template-columns: 30px 1fr 30px;
+    gap: 6px;
+  }
+  .sims-arrow-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+  .sims-value-box {
+    min-height: 30px;
+    padding: 3px 8px;
+  }
+  .sims-val-main {
+    font-size: 11.5px;
+  }
+  .sims-panel .btn-enter-game {
+    padding: 9px 14px;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-top: 0;
+  }
+
   .auth-card {
-    padding: 16px 18px;
-    width: min(380px, 90vw);
+    padding: 14px 18px;
+    width: min(390px, 88vw);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
   }
   .auth-brand {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .auth-brand h1 {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   /* Gameplay HUD compact for wide short phone screens */

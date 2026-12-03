@@ -178,8 +178,8 @@ export class PetCompanion {
     const rightZ = Math.sin(playerYaw);
     const backX = -Math.sin(playerYaw);
     const backZ = -Math.cos(playerYaw);
-    const sideDist = inGame ? 1.15 : 0.72;
-    const backDist = inGame ? 0.55 : -0.18;
+    const sideDist = inGame ? 1.15 : 0.85;
+    const backDist = inGame ? 0.55 : 0.28;
     const yOff = inGame ? 1.48 : 1.58;
     const targetPos = new THREE.Vector3(
       playerPos.x + rightX * sideDist + backX * backDist,

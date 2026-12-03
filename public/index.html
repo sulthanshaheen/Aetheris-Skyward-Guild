@@ -93,46 +93,34 @@
         </div>
       </div>
 
-      <!-- BIG FLOATING LEFT / RIGHT ARROWS DIRECTLY BESIDE THE 3D CHARACTER -->
+      <!-- CLEAN FLOATING LEFT / RIGHT ARROWS BESIDE THE 3D CHARACTER -->
       <div class="stage-arrow-overlay">
         <button type="button" id="btn-stage-prev" class="stage-nav-arrow" aria-label="Pilihan sebelumnya" title="Pilihan Sebelumnya (Panah Kiri)">
           <span>‹</span>
         </button>
-        <div class="stage-center-spacer">
-          <div id="stage-active-pill" class="stage-active-pill">
-            <span class="stage-pill-kicker">Atribut</span>
-            <strong id="stage-active-label">Jenis Kelamin: Pria</strong>
-          </div>
-        </div>
+        <div class="stage-center-spacer"></div>
         <button type="button" id="btn-stage-next" class="stage-nav-arrow" aria-label="Pilihan berikutnya" title="Pilihan Berikutnya (Panah Kanan)">
           <span>›</span>
         </button>
       </div>
 
-      <!-- BOTTOM STAGE DOCK: NAME + CAMERA ZOOM/ROTATE + ANIMATION PREVIEW -->
-      <div class="avatar-spotlight stage-dock">
-        <div class="stage-dock-top">
-          <div>
-            <div id="spotlight-name" class="spotlight-name">Petualang</div>
-            <div id="spotlight-role" class="spotlight-role">Pria · Sedang · Tunik Petualang</div>
+      <!-- CLEAN STUDIO BOTTOM BAR: CHARACTER NAME + SEGMENTED CAMERA + COMPACT ROTATE/POSE -->
+      <div class="stage-clean-bar">
+        <div class="stage-hero-id">
+          <div id="spotlight-name" class="spotlight-name">Petualang</div>
+        </div>
+        <div class="stage-bar-controls">
+          <div class="stage-seg-group" id="stage-cam-controls" role="group" aria-label="Sudut Kamera">
+            <button type="button" class="stage-seg-btn active" data-cam="full">Penuh</button>
+            <button type="button" class="stage-seg-btn" data-cam="face">Wajah</button>
+            <button type="button" class="stage-seg-btn" data-cam="back">Punggung</button>
           </div>
-          <div class="stage-cam-controls" id="stage-cam-controls">
-            <button type="button" id="btn-rot-left" class="cam-pill-btn" title="Putar ke Kiri">↺</button>
-            <button type="button" id="btn-rot-right" class="cam-pill-btn" title="Putar ke Kanan">↻</button>
-            <button type="button" class="cam-pill-btn active" data-cam="full">Penuh</button>
-            <button type="button" class="cam-pill-btn" data-cam="face">Wajah</button>
-            <button type="button" class="cam-pill-btn" data-cam="back">Punggung</button>
+          <div class="stage-icon-group">
+            <button type="button" id="btn-rot-left" class="stage-icon-btn" title="Putar ke Kiri" aria-label="Putar ke Kiri">↺</button>
+            <button type="button" id="btn-rot-right" class="stage-icon-btn" title="Putar ke Kanan" aria-label="Putar ke Kanan">↻</button>
+            <button type="button" id="btn-pose-cycle" class="stage-icon-btn" title="Ubah Pratinjau Pose" aria-label="Ubah Pratinjau Pose">▶</button>
           </div>
         </div>
-        <div class="showcase-anim-bar" id="showcase-anim-bar">
-          <button type="button" class="mini-btn active" data-sanim="idle">Diam</button>
-          <button type="button" class="mini-btn" data-sanim="run">Lari</button>
-          <button type="button" class="mini-btn" data-sanim="jump">Lompat</button>
-          <button type="button" class="mini-btn" data-sanim="attack">Serang</button>
-          <button type="button" class="mini-btn" data-sanim="emote_wave">Lambai</button>
-          <button type="button" class="mini-btn" data-sanim="emote_dance">Tari</button>
-        </div>
-        <div class="spotlight-hint">Seret layar untuk memutar karakter · Gunakan tombol panah untuk mengubah tampilan</div>
       </div>
     </div>
 
@@ -612,20 +600,31 @@
     </div>
   </div>
 
-  <!-- MOBILE PORTRAIT GUARD: PROMPTS / LOCKS LANDSCAPE MODE ON PHONES -->
+  <!-- MOBILE PORTRAIT GUARD: SHOWS BRANDED LANDSCAPE PROMPT AFTER SPLASH -->
   <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-live="polite">
-    <div class="rotate-card">
-      <div class="rotate-phone-icon" aria-hidden="true">
-        <svg viewBox="0 0 64 64">
-          <rect x="19" y="8" width="26" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="3"/>
-          <circle cx="32" cy="49" r="2.2" fill="currentColor"/>
-          <path d="M51 20 C56 26 56 38 51 44" fill="none" stroke="#f3cc6c" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M54 41 L51 45 L47 42" fill="none" stroke="#f3cc6c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+    <div class="rotate-shell">
+      <div class="rotate-brand">
+        <div class="rotate-brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32">
+            <path d="M16 2 L20.5 11.5 L30 16 L20.5 20.5 L16 30 L11.5 20.5 L2 16 L11.5 11.5 Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="rotate-brand-title">AETHERIS</div>
+        <div class="rotate-brand-sub">SKYWARD GUILD · BY SULTHANSHAHEEN</div>
       </div>
-      <h2>Putar Ponsel ke Mode Lanskap</h2>
-      <p>Aetheris: Skyward Guild dirancang dalam tampilan layar lebar mendatar agar kontrol dan pemandangan 3D lebih leluasa.</p>
-      <button type="button" id="btn-force-landscape" class="btn-enter-game">Putar Otomatis ke Lanskap</button>
+      <div class="rotate-card">
+        <div class="rotate-phone-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <rect x="19" y="8" width="26" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="3"/>
+            <circle cx="32" cy="49" r="2.2" fill="currentColor"/>
+            <path d="M51 20 C56 26 56 38 51 44" fill="none" stroke="#f3cc6c" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M54 41 L51 45 L47 42" fill="none" stroke="#f3cc6c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2>Mode Lanskap Diperlukan</h2>
+        <p>Miringkan ponselmu ke posisi mendatar untuk bermain.</p>
+        <button type="button" id="btn-force-landscape" class="btn-enter-game">Buka Layar Lanskap</button>
+      </div>
     </div>
   </div>
 

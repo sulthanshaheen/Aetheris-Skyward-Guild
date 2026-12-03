@@ -679,23 +679,42 @@ export class CombatManager {
       return 'cast';
     }
 
-    // Melee Crescent Energy Slash Wave!
+    // Melee Crescent Energy Slash Wave (sweeps clearly forward in front of character!)
     if (this.audio && this.audio.playSwordSlash) this.audio.playSwordSlash();
-    const slashGeo = new THREE.RingGeometry(0.95, Math.min(2.6, combat.range * 0.65), 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
+    const outerR = Math.min(2.6, combat.range * 0.65);
+    const slashGroup = new THREE.Group();
+    const slashGeo = new THREE.RingGeometry(0.75, outerR, 20, 1, -Math.PI * 0.46, Math.PI * 0.92);
+    // Align arc center from +X (XY plane) to +Z (horizontal XZ plane) so rotation.y = facingYaw points straight forward!
+    slashGeo.rotateX(-Math.PI / 2);
+    slashGeo.rotateY(-Math.PI / 2);
     const slashMat = new THREE.MeshBasicMaterial({
       color: accentColor,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false
     });
     const slashMesh = new THREE.Mesh(slashGeo, slashMat);
-    slashMesh.rotation.x = -Math.PI / 2;
-    slashMesh.rotation.z = -facingYaw + Math.PI / 2;
-    slashMesh.position.copy(origin).addScaledVector(forward, 0.65);
-    this.group.add(slashMesh);
-    this.slashes.push({ obj: slashMesh, mat: slashMat, life: 0.24, maxLife: 0.24 });
+    slashGroup.add(slashMesh);
+
+    const edgeGeo = new THREE.RingGeometry(outerR * 0.76, outerR * 1.03, 20, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    edgeGeo.rotateX(-Math.PI / 2);
+    edgeGeo.rotateY(-Math.PI / 2);
+    const edgeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+    edgeMesh.position.y = 0.02;
+    slashGroup.add(edgeMesh);
+
+    slashGroup.rotation.y = facingYaw;
+    slashGroup.position.copy(origin).addScaledVector(forward, 0.45);
+    this.group.add(slashGroup);
+    this.slashes.push({ obj: slashGroup, mat: slashMat, edgeMat, dir: forward.clone(), life: 0.26, maxLife: 0.26 });
 
     // Hit detection in generous front arc
     const range = combat.range || 3.4;
@@ -1055,8 +1074,10 @@ export class CombatManager {
       const sl = this.slashes[i];
       sl.life -= safeDt;
       const t = 1 - Math.max(0, sl.life / sl.maxLife);
-      sl.obj.scale.setScalar(1 + t * 0.55);
-      sl.mat.opacity = (1 - t) * 0.88;
+      if (sl.dir) sl.obj.position.addScaledVector(sl.dir, 3.6 * safeDt);
+      sl.obj.scale.setScalar(1 + t * 0.42);
+      sl.mat.opacity = (1 - t) * 0.9;
+      if (sl.edgeMat) sl.edgeMat.opacity = (1 - t) * 0.92;
       if (sl.life <= 0) {
         this.group.remove(sl.obj);
         this.slashes.splice(i, 1);

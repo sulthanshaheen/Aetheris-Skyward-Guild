@@ -133,7 +133,7 @@ function makeCourse(cfg) {
 
   return {
     id: cfg.id,
-    version: 1,
+    version: cfg.version || 1,
     title: cfg.title,
     subtitle: cfg.subtitle,
     category: cfg.category,
@@ -431,6 +431,7 @@ const SEED_MISSIONS = [
   // 10. Mahir — Twilight Astral (Starlight Rift)
   makeCourse({
     id: 'starlight-rift',
+    version: 2,
     title: 'Celah Korup Bintang',
     subtitle: 'Uji ketangkasan di antara platform bergerak cepat & celah korup!',
     category: 'event',
@@ -440,8 +441,8 @@ const SEED_MISSIONS = [
     reward: { coins: 460, xp: 370 },
     pieces: [
       { id: 'start', type: 'ancient_island', pos: [0, 0, 0], size: [10, 2.4, 10], ruins: true },
-      { id: 'm1', type: 'aether_platform', pos: [-5, 0.8, -8.5], size: [3.5, 0.8, 3.5], moveTo: [5, 0.8, -8.5], speed: 3.1 },
-      { id: 'm2', type: 'aether_platform', pos: [5, 1.8, -15.5], size: [3.5, 0.8, 3.5], moveTo: [-5, 1.8, -15.5], speed: 3.1 },
+      { id: 'm1', type: 'aether_platform', pos: [-5, 0.8, -8.5], size: [3.6, 0.8, 3.6], moveTo: [5, 0.8, -8.5], speed: 2.5 },
+      { id: 'm2', type: 'aether_platform', pos: [5, 1.8, -15.5], size: [3.6, 0.8, 3.6], moveTo: [-5, 1.8, -15.5], speed: 2.5 },
       { id: 'r1', type: 'aether_relic', tag: 'aether_relic', pos: [0, 3.6, -15.5] },
       { id: 'cp1', type: 'waystone_checkpoint', pos: [0, 2.4, -24], size: [7, 1.8, 7] },
       { id: 'c1', type: 'crumbling_stone', pos: [-3, 3.2, -31.5], size: [3.1, 0.8, 3.1] },
@@ -461,6 +462,7 @@ const SEED_MISSIONS = [
   // 11. Mahir — Crimson Dusk (Storm Peak)
   makeCourse({
     id: 'aether-storm-peak',
+    version: 2,
     title: 'Puncak Badai Aether',
     subtitle: 'Pendakian beruntun dengan tiga Geyser Angin & batu rapuh!',
     category: 'event',
@@ -480,8 +482,9 @@ const SEED_MISSIONS = [
       { id: 'g2', type: 'wind_geyser', pos: [0, 9.2, -34.2], size: [2.8, 0.6, 2.8], power: 20.0 },
       { id: 'p2', type: 'ancient_island', pos: [0, 14.0, -43], size: [8, 2.0, 8], ruins: true },
       { id: 'r3', type: 'aether_relic', tag: 'aether_relic', pos: [0, 16.0, -43] },
-      { id: 'm1', type: 'aether_platform', pos: [-4, 14.6, -51.5], size: [3.5, 0.8, 3.5], moveTo: [4, 14.6, -51.5], speed: 3.0 },
+      { id: 'm1', type: 'aether_platform', pos: [-4, 14.6, -51.5], size: [3.6, 0.8, 3.6], moveTo: [4, 14.6, -51.5], speed: 2.4 },
       { id: 'r4', type: 'aether_relic', tag: 'aether_relic', pos: [0, 16.5, -51.5] },
+      { id: 'g3_base', type: 'stepping_stone', pos: [0, 14.7, -59], size: [4.2, 0.8, 4.2] },
       { id: 'g3', type: 'wind_geyser', pos: [0, 15.2, -59], size: [2.8, 0.6, 2.8], power: 20.5 },
       { id: 's_top', type: 'stepping_stone', pos: [0, 20.4, -67], size: [3.8, 0.8, 3.8] },
       { id: 'r5', type: 'aether_relic', tag: 'aether_relic', pos: [0, 22.2, -67] },
@@ -580,6 +583,7 @@ const SEED_MISSIONS = [
   // 15. Menara Spiral Angin (True 360-degree vertical spiral!)
   makeCourse({
     id: 'menara-spiral-angin',
+    version: 2,
     title: 'Menara Spiral Angin',
     subtitle: 'Daki menara melingkar 360 derajat menuju puncak awan emas.',
     category: 'daily',
@@ -597,9 +601,10 @@ const SEED_MISSIONS = [
       { id: 'cp1', type: 'waystone_checkpoint', pos: [-8.5, 6.2, -12], size: [6.5, 1.6, 6.5] },
       { id: 'r2', type: 'aether_relic', tag: 'aether_relic', pos: [-8.5, 8.2, -12] },
       { id: 'sp5', type: 'stepping_stone', pos: [-6.5, 7.6, -4.5], size: [3.8, 0.8, 3.8] },
-      { id: 'sp6', type: 'aether_platform', pos: [0, 9.0, -2.5], size: [3.8, 0.8, 3.8], moveTo: [5.5, 10.6, -6.5], speed: 2.0 },
+      { id: 'sp6', type: 'aether_platform', pos: [0, 9.0, -2.5], size: [3.8, 0.8, 3.8], moveTo: [6.0, 10.6, -6.5], speed: 2.0 },
       { id: 'r3', type: 'aether_relic', tag: 'aether_relic', pos: [3.0, 11.8, -5.0] },
-      { id: 'g1', type: 'wind_geyser', pos: [5.5, 11.4, -12], size: [2.8, 0.6, 2.8], power: 19.5 },
+      { id: 'sp7_geyser_base', type: 'stepping_stone', pos: [9.0, 11.0, -12], size: [4.2, 0.8, 4.2] },
+      { id: 'g1', type: 'wind_geyser', pos: [9.0, 11.5, -12], size: [2.8, 0.6, 2.8], power: 20.5 },
       { id: 'r4', type: 'aether_relic', tag: 'aether_relic', pos: [0, 17.5, -12] },
       { id: 'goal_isle', type: 'ancient_island', pos: [0, 15.6, -12], size: [11, 2.4, 11], trees: true, ruins: true },
       { id: 'finish_portal', type: 'goal_portal', pos: [0, 19.0, -15], size: [4.2, 5.2, 1.4] }
@@ -609,12 +614,13 @@ const SEED_MISSIONS = [
   // 16. Persimpangan Awan Kembar (Branching Twin Routes!)
   makeCourse({
     id: 'persimpangan-awan-kembar',
+    version: 2,
     title: 'Persimpangan Awan Kembar',
-    subtitle: 'Pilih jalur kiri berbatu rapuh atau jalur kanan platform melayang!',
+    subtitle: 'Pilih jalur kiri berbatu rapuh atau kanan platform melayang — kumpulkan 2 Relik di jalur pilihanmu!',
     category: 'daily',
     difficulty: 'Menengah',
     theme: 'emerald_dawn',
-    relicCount: 4,
+    relicCount: 2,
     reward: { coins: 320, xp: 270 },
     pieces: [
       { id: 'start', type: 'ancient_island', pos: [0, 0, 0], size: [11, 2.4, 11], trees: true },
@@ -1030,6 +1036,7 @@ const SEED_MISSIONS = [
   // 31. Puncak Badai Petir (Extreme Altitude Low-Gravity Challenge)
   makeCourse({
     id: 'puncak-badai-petir',
+    version: 2,
     title: 'Puncak Badai Petir',
     subtitle: 'Tantangan ketinggian ekstrem dengan gravitasi badai, batu rapuh, & geyser ganda!',
     category: 'weekly',
@@ -1043,7 +1050,7 @@ const SEED_MISSIONS = [
       { id: 'g1', type: 'wind_geyser', pos: [0, 1.3, -3.5], size: [3.0, 0.6, 3.0], power: 19.5 },
       { id: 'c1', type: 'crumbling_stone', pos: [0, 6.4, -12], size: [3.5, 0.8, 3.5] },
       { id: 'r1', type: 'aether_relic', tag: 'aether_relic', pos: [0, 8.4, -12] },
-      { id: 'm1', type: 'aether_platform', pos: [-4.5, 7.6, -20.5], size: [3.6, 0.8, 3.6], moveTo: [4.5, 7.6, -20.5], speed: 2.9 },
+      { id: 'm1', type: 'aether_platform', pos: [-4.5, 7.6, -20.5], size: [3.8, 0.8, 3.8], moveTo: [4.5, 7.6, -20.5], speed: 2.4 },
       { id: 'r2', type: 'aether_relic', tag: 'aether_relic', pos: [0, 9.6, -20.5] },
       { id: 'cp1', type: 'waystone_checkpoint', pos: [0, 8.4, -29.5], size: [7.5, 1.8, 7.5] },
       { id: 'c2', type: 'crumbling_stone', pos: [-4, 9.8, -37.5], size: [3.3, 0.8, 3.3] },

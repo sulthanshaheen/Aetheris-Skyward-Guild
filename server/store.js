@@ -466,11 +466,15 @@ class GameStore {
       changed = true;
     }
 
-    // Ensure all 12 built-in seed missions exist in the pool
-    const existingIds = new Set(this.db.missions.map((m) => m.id));
+    // Ensure all built-in seed missions exist and upgrade patched seed versions cleanly
     for (const seed of SEED_MISSIONS) {
-      if (!existingIds.has(seed.id)) {
+      const idx = this.db.missions.findIndex((m) => m.id === seed.id);
+      if (idx === -1) {
         this.db.missions.push(seed);
+        changed = true;
+      } else if ((seed.version || 1) > (this.db.missions[idx].version || 1)) {
+        const keepPublished = this.db.missions[idx].isPublished !== false;
+        this.db.missions[idx] = Object.assign({}, seed, { isPublished: keepPublished });
         changed = true;
       }
     }

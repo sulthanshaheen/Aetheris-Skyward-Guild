@@ -25,8 +25,8 @@ export class PlayerController {
     this.radius = 0.42;
     this.height = 1.82;
     this.gravity = -28;
-    this.moveSpeed = 8.4;
-    this.sprintSpeed = 12.2;
+    this.moveSpeed = 5.8;
+    this.sprintSpeed = 8.2;
     this.jumpVel = 12.4;
 
     this.grounded = false;
@@ -301,19 +301,19 @@ export class PlayerController {
       this.facingYaw += step;
       turnDelta = diff;
 
-      // Smart Auto-Follow Camera: smoothly swings behind the character's facing direction while moving!
-      // Pauses briefly when player manually drags camera or walks straight backward ('S' alone).
-      const isPureBackward = inZ < -0.35 && Math.abs(inX) < 0.2;
-      if (!this.isDragging && !this.isTouchOrbiting && this.camManualCooldown <= 0 && !isPureBackward) {
+      // Smart Auto-Follow Camera: smoothly swings behind the character while running forward!
+      // Stays steady when strafing/adjusting footing on narrow stones or walking backward.
+      const isMovingForward = inZ > 0.25;
+      if (!this.isDragging && !this.isTouchOrbiting && this.camManualCooldown <= 0 && isMovingForward) {
         let camDiff = this.facingYaw - this.camYaw;
         while (camDiff > Math.PI) camDiff -= Math.PI * 2;
         while (camDiff < -Math.PI) camDiff += Math.PI * 2;
-        const followRate = Math.abs(inX) > 0.15 ? 2.85 : 2.1;
+        const followRate = Math.abs(inX) > 0.2 ? 1.75 : 1.15;
         this.camYaw += camDiff * (1 - Math.exp(-followRate * safeDt));
       }
     }
 
-    const accel = this.grounded ? (targetSpeed > 0.1 ? 11.5 : 14.0) : 7.0;
+    const accel = this.grounded ? (targetSpeed > 0.1 ? 10.5 : 18.5) : 8.2;
     const dampVel = 1 - Math.exp(-accel * safeDt);
     this.vel.x += (moveDir.x * targetSpeed - this.vel.x) * dampVel;
     this.vel.z += (moveDir.z * targetSpeed - this.vel.z) * dampVel;

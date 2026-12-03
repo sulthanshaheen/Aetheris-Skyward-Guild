@@ -1813,7 +1813,7 @@ export class WorldBuilder {
     const stone = this.crumblingStones.find((c) => c.id === colliderId);
     if (!stone || stone.state !== 'solid') return;
     stone.state = 'shaking';
-    stone.timer = 1.05;
+    stone.timer = 1.25;
   }
 
   update(dt, time) {

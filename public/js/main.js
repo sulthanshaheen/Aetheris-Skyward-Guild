@@ -114,7 +114,10 @@ Object.assign(window, { renderer, scene });
 function syncMobileOrientation() {
   const overlay = document.getElementById('rotate-overlay');
   if (!overlay) return;
-  const shouldPrompt = isPortraitPhone();
+  // Never cover the Splash Screen logo while loading!
+  const splash = document.getElementById('splash-screen');
+  const splashVisible = splash && !splash.classList.contains('hidden') && !splash.classList.contains('fade-out');
+  const shouldPrompt = !splashVisible && isPortraitPhone();
   overlay.classList.toggle('hidden', !shouldPrompt);
   if (state.hasEnteredGame) {
     controller.inputEnabled = !shouldPrompt;
@@ -1029,11 +1032,13 @@ function applyCustomAvatarPreview(sparkle = true) {
 
   const nameEl = document.getElementById('spotlight-name');
   const roleEl = document.getElementById('spotlight-role');
-  if (nameEl && roleEl) {
+  if (nameEl) {
     const activeName = state.isAuthenticated && state.player
       ? state.player.username
       : ((document.getElementById('entry-username') && document.getElementById('entry-username').value.trim()) || '');
     nameEl.textContent = activeName || 'Petualang';
+  }
+  if (roleEl) {
     roleEl.textContent = getCustomAvatarSummary(state.customAvatar);
   }
 
@@ -2151,24 +2156,22 @@ function bindUI() {
   const btnReset = document.getElementById('btn-char-reset');
   if (btnReset) btnReset.addEventListener('click', resetCustomAvatar);
 
-  // Showcase Live Animation Test Bar (Idle, Run, Jump, Emotes)
-  const animBar = document.getElementById('showcase-anim-bar');
-  if (animBar) {
-    animBar.querySelectorAll('button[data-sanim]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        animBar.querySelectorAll('button[data-sanim]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.showcaseAnim = btn.dataset.sanim || 'idle';
-        // When testing Run or Jump, turn smoothly to 3/4 side view so legs & arms shine!
-        if (state.showcaseAnim === 'run' || state.showcaseAnim === 'jump') {
-          state.showcaseUserDragged = true;
-          state.showcaseTargetYaw = 1.12;
-          setShowcaseCamMode('full');
-          state.showcaseTargetYaw = 1.12;
-        } else if (state.showcaseAnim === 'idle' && state.showcaseCamMode === 'full') {
-          state.showcaseTargetYaw = 0.18;
-        }
-      });
+  // Compact single-button Pose Preview cycler (Idle -> Run -> Attack -> Wave)
+  const poseBtn = document.getElementById('btn-pose-cycle');
+  const POSE_SEQ = ['idle', 'run', 'attack', 'emote_wave'];
+  if (poseBtn) {
+    poseBtn.addEventListener('click', () => {
+      const curIdx = POSE_SEQ.indexOf(state.showcaseAnim || 'idle');
+      const nextPose = POSE_SEQ[(curIdx + 1) % POSE_SEQ.length];
+      state.showcaseAnim = nextPose;
+      poseBtn.classList.toggle('active', nextPose !== 'idle');
+      if (nextPose === 'run') {
+        state.showcaseUserDragged = true;
+        setShowcaseCamMode('full');
+        state.showcaseTargetYaw = 1.05;
+      } else if (nextPose === 'idle' && state.showcaseCamMode === 'full') {
+        state.showcaseTargetYaw = 0.18;
+      }
     });
   }
 
@@ -2488,20 +2491,25 @@ function animate() {
     controller.shadowMesh.scale.setScalar(Math.max(0.65, 1.0 - jumpArc * 0.35));
     controller.shadowMesh.material.opacity = Math.max(0.4, 0.8 - jumpArc * 0.35);
 
-    // Smooth Sims-style camera framing (Full Body / Face Close-Up / Back Gear)
-    const isMobileLayout = window.innerWidth <= 900;
+    // Smooth camera framing (Full Body / Face Close-Up / Back Gear) for Desktop & Mobile Landscape!
+    const isLandscapePhone = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+    const isPortraitLayout = !isLandscapePhone && window.innerWidth <= 900;
     const camMode = state.showcaseCamMode || 'full';
-    const xOff = isMobileLayout ? 0 : (camMode === 'face' ? 0.34 : 0.66);
+    const xOff = isPortraitLayout
+      ? 0
+      : (isLandscapePhone
+          ? (camMode === 'face' ? 0.56 : 0.96)
+          : (camMode === 'face' ? 0.34 : 0.66));
     const goalPos = camMode === 'face'
-      ? new THREE.Vector3(xOff, 3.16, 11.42)
-      : (isMobileLayout
+      ? new THREE.Vector3(xOff, 3.16, isLandscapePhone ? 11.7 : 11.42)
+      : (isPortraitLayout
           ? new THREE.Vector3(0, 2.66, 13.15)
-          : new THREE.Vector3(xOff, 2.74, 12.95));
+          : new THREE.Vector3(xOff, isLandscapePhone ? 2.68 : 2.74, isLandscapePhone ? 13.45 : 12.95));
     const goalLook = camMode === 'face'
       ? new THREE.Vector3(xOff, 3.10, 10)
-      : (isMobileLayout
+      : (isPortraitLayout
           ? new THREE.Vector3(0, 2.02, 10)
-          : new THREE.Vector3(xOff, 2.48, 10));
+          : new THREE.Vector3(xOff, isLandscapePhone ? 2.45 : 2.48, 10));
 
     const camAlpha = 1 - Math.exp(-7.5 * dt);
     state.showcaseCamPos.lerp(goalPos, camAlpha);
@@ -2525,7 +2533,7 @@ function animate() {
       buffsChanged = true;
     }
   }
-  controller.speedMultiplier = 1 + (state.speedBonus || 0) + (state.activeBuffs.haste > 0 ? 0.35 : 0);
+  controller.speedMultiplier = 1 + (state.speedBonus || 0) + (state.activeBuffs.haste > 0 ? 0.22 : 0);
   localCharacter.setBuffVisuals(state.activeBuffs);
   if (buffsChanged) updateCombatHUD();
 

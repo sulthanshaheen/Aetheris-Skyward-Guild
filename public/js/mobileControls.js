@@ -229,15 +229,18 @@ export class MobileControls {
 
     this.joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
 
-    // Deadzone 8px so slight thumb tremor never drifts the character!
-    if (dist < 8) {
+    // Deadzone 8px + gentle quadratic analog curve for precise micro-steps on small platforms!
+    // No forced autoSprint on outer ring — players use the dedicated Sprint toggle button when desired.
+    const deadzone = 8;
+    if (dist < deadzone) {
       this.controller.setVirtualInput(0, 0, this.sprintLocked);
       return;
     }
 
-    const normX = dx / maxR;
-    const normZ = -dy / maxR;
-    const autoSprint = dist > maxR * 0.86;
-    this.controller.setVirtualInput(normX, normZ, this.sprintLocked || autoSprint);
+    const rawMag = Math.min(1, (dist - deadzone) / (maxR - deadzone));
+    const curvedMag = Math.pow(rawMag, 1.35);
+    const normX = (dx / dist) * curvedMag;
+    const normZ = (-dy / dist) * curvedMag;
+    this.controller.setVirtualInput(normX, normZ, this.sprintLocked);
   }
 }
