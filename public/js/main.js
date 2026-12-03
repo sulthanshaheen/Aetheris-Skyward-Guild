@@ -815,9 +815,10 @@ async function performAuthFormSubmit() {
   return true;
 }
 
-function openShopModal() {
+function openShopModal(category = null) {
   window.closeAllModals();
   closeNpcDialog();
+  if (category) state.shopCategory = category;
   const modal = document.getElementById('modal-shop');
   if (!modal) return;
   renderShopModal();
@@ -1046,20 +1047,66 @@ function applyCustomAvatarPreview(sparkle = true) {
   renderCharacterCustomizer('entry-customizer-body', state.creatorTab);
 }
 
+function getUnlockedLobbySets() {
+  const owned = new Set((state.player && state.player.ownedShopItems) || ['wpn_sky_blade']);
+  owned.add('wpn_sky_blade');
+  const outfitIds = new Set(['champion']);
+  const capeIds = new Set(['none']);
+  const bottomIds = new Set(['long_pants', 'shorts', 'pleated_skirt']);
+  const backGearIds = new Set(['master_sword', 'none']);
+  let ownedUniformCount = 0;
+  let ownedWeaponCount = 0;
+
+  for (const item of state.shopCatalog || []) {
+    if (!owned.has(item.id)) continue;
+    if (item.category === 'uniform') ownedUniformCount++;
+    if (item.category === 'weapon' && item.price > 0) ownedWeaponCount++;
+    if (item.outfitStyle) outfitIds.add(item.outfitStyle);
+    if (item.capeStyle) capeIds.add(item.capeStyle);
+    if (item.bottomStyle) bottomIds.add(item.bottomStyle);
+    if (item.backGear) backGearIds.add(item.backGear);
+  }
+
+  const starterTunicIds = new Set(['champion_blue', 'hyrule_green']);
+  const totalUniforms = (state.shopCatalog || []).filter((x) => x.category === 'uniform').length;
+  const totalPaidWeapons = (state.shopCatalog || []).filter((x) => x.category === 'weapon' && x.price > 0).length;
+
+  return {
+    outfitIds,
+    capeIds,
+    bottomIds,
+    backGearIds,
+    allColorsUnlocked: ownedUniformCount > 0,
+    starterTunicIds,
+    hasLockedUniforms: ownedUniformCount < totalUniforms,
+    hasLockedWeapons: ownedWeaponCount < totalPaidWeapons
+  };
+}
+
 function randomizeCustomAvatar() {
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const ul = getUnlockedLobbySets();
   const gender = pick(CUSTOMIZATION_CATALOG.genders).id;
-  const tunicPalette = pick(CUSTOMIZATION_CATALOG.tunicColors);
   const hairPool = gender === 'female' ? CUSTOMIZATION_CATALOG.femaleHairStyles : CUSTOMIZATION_CATALOG.maleHairStyles;
+  const allowedOutfits = CUSTOMIZATION_CATALOG.outfitStyles.filter((o) => ul.outfitIds.has(o.id));
+  const rawBottoms = gender === 'female' ? CUSTOMIZATION_CATALOG.femaleBottomStyles : CUSTOMIZATION_CATALOG.maleBottomStyles;
+  const allowedBottoms = rawBottoms.filter((b) => ul.bottomIds.has(b.id));
+  const allowedCapes = CUSTOMIZATION_CATALOG.capeStyles.filter((c) => ul.capeIds.has(c.id));
+  const allowedGears = CUSTOMIZATION_CATALOG.backGears.filter((g) => ul.backGearIds.has(g.id));
+  const allowedColors = ul.allColorsUnlocked
+    ? CUSTOMIZATION_CATALOG.tunicColors
+    : CUSTOMIZATION_CATALOG.tunicColors.filter((c) => ul.starterTunicIds.has(c.id));
+  const tunicPalette = pick(allowedColors);
+
   state.customAvatar = normalizeAvatarConfig({
     gender,
     bodyType: pick(CUSTOMIZATION_CATALOG.bodyTypes).id,
     hairStyle: pick(hairPool).id,
     facialHair: gender === 'female' ? 'none' : pick(CUSTOMIZATION_CATALOG.facialHairs).id,
-    outfitStyle: pick(CUSTOMIZATION_CATALOG.outfitStyles).id,
-    bottomStyle: pick(CUSTOMIZATION_CATALOG.bottomStyles).id,
-    capeStyle: pick(CUSTOMIZATION_CATALOG.capeStyles).id,
-    backGear: pick(CUSTOMIZATION_CATALOG.backGears).id,
+    outfitStyle: pick(allowedOutfits).id,
+    bottomStyle: pick(allowedBottoms).id,
+    capeStyle: pick(allowedCapes).id,
+    backGear: pick(allowedGears).id,
     colors: Object.assign({}, DEFAULT_CUSTOM_AVATAR.colors, {
       skin: pick(CUSTOMIZATION_CATALOG.skinTones).hex,
       eyeIris: pick(CUSTOMIZATION_CATALOG.eyeColors).hex,
@@ -1080,12 +1127,21 @@ function resetCustomAvatar() {
 
 /**
  * The Sims Create-A-Sim Trait Definitions — every trait supports live ◀ / ▶ arrow cycling!
+ * Starter accounts see basic Tunic & Sky Blade; extra armors, capes & weapons unlock via Shop!
  */
 function getSimsTraitSpecs(cfg) {
   const cat = CUSTOMIZATION_CATALOG;
+  const ul = getUnlockedLobbySets();
   const isFemale = cfg.gender === 'female';
   const activeHairs = isFemale ? cat.femaleHairStyles : cat.maleHairStyles;
-  const activeBottoms = isFemale ? cat.femaleBottomStyles : cat.maleBottomStyles;
+  const activeBottoms = (isFemale ? cat.femaleBottomStyles : cat.maleBottomStyles).filter((b) => ul.bottomIds.has(b.id));
+  const activeOutfits = cat.outfitStyles.filter((o) => ul.outfitIds.has(o.id));
+  const activeCapes = cat.capeStyles.filter((c) => ul.capeIds.has(c.id));
+  const activeGears = cat.backGears.filter((g) => ul.backGearIds.has(g.id));
+  const activeColors = ul.allColorsUnlocked
+    ? cat.tunicColors
+    : cat.tunicColors.filter((c) => ul.starterTunicIds.has(c.id));
+
   const matchHex = (items, curHex) => {
     const idx = items.findIndex((x) => (x.hex || x.tunic).toLowerCase() === (curHex || '').toLowerCase());
     return idx >= 0 ? idx : 0;
@@ -1143,12 +1199,12 @@ function getSimsTraitSpecs(cfg) {
       apply: (item) => { cfg.facialHair = item.id; }
     },
     outfitStyle: {
-      key: 'outfitStyle', tab: 'outfit', label: 'Atasan & Aksesori', items: cat.outfitStyles, sparkle: true,
-      getIndex: () => matchId(cat.outfitStyles, cfg.outfitStyle),
+      key: 'outfitStyle', tab: 'outfit', label: 'Seragam & Zirah', items: activeOutfits, sparkle: true,
+      getIndex: () => matchId(activeOutfits, cfg.outfitStyle),
       apply: (item) => { cfg.outfitStyle = item.id; }
     },
     bottomStyle: {
-      key: 'bottomStyle', tab: 'outfit', label: isFemale ? 'Bawahan Wanita (Rok / Celana)' : 'Bawahan Pria (Celana / Zirah)', items: activeBottoms, sparkle: true,
+      key: 'bottomStyle', tab: 'outfit', label: isFemale ? 'Bawahan' : 'Celana / Zirah', items: activeBottoms, sparkle: true,
       getIndex: () => matchId(activeBottoms, cfg.bottomStyle),
       apply: (item) => {
         cfg.bottomStyle = item.id;
@@ -1156,8 +1212,8 @@ function getSimsTraitSpecs(cfg) {
       }
     },
     tunic: {
-      key: 'tunic', tab: 'outfit', label: 'Warna Pakaian', items: cat.tunicColors, isColor: true, sparkle: false,
-      getIndex: () => matchHex(cat.tunicColors, cfg.colors.tunic),
+      key: 'tunic', tab: 'outfit', label: 'Warna Pakaian', items: activeColors, isColor: true, sparkle: false,
+      getIndex: () => matchHex(activeColors, cfg.colors.tunic),
       apply: (item) => {
         cfg.colors.tunic = item.tunic;
         cfg.colors.tunicTrim = item.trim;
@@ -1166,16 +1222,17 @@ function getSimsTraitSpecs(cfg) {
       }
     },
     capeStyle: {
-      key: 'capeStyle', tab: 'outfit', label: 'Jubah / Syal', items: cat.capeStyles, sparkle: false,
-      getIndex: () => matchId(cat.capeStyles, cfg.capeStyle),
+      key: 'capeStyle', tab: 'outfit', label: 'Jubah / Syal', items: activeCapes, sparkle: false,
+      hidden: activeCapes.length <= 1,
+      getIndex: () => matchId(activeCapes, cfg.capeStyle),
       apply: (item) => {
         cfg.capeStyle = item.id;
         if (!state.hasEnteredGame && item.id !== 'none') setShowcaseCamMode('back');
       }
     },
     backGear: {
-      key: 'backGear', tab: 'gear', label: 'Senjata di Punggung', items: cat.backGears, sparkle: true,
-      getIndex: () => matchId(cat.backGears, cfg.backGear),
+      key: 'backGear', tab: 'gear', label: 'Senjata di Punggung', items: activeGears, sparkle: true,
+      getIndex: () => matchId(activeGears, cfg.backGear),
       apply: (item) => {
         cfg.backGear = item.id;
         if (!state.hasEnteredGame) setShowcaseCamMode('back');
@@ -1327,6 +1384,21 @@ function renderCharacterCustomizer(containerId, activeTab) {
     }
 
     box.appendChild(row);
+  }
+
+  const ul = getUnlockedLobbySets();
+  if (activeTab === 'outfit' && ul.hasLockedUniforms) {
+    const callout = document.createElement('div');
+    callout.className = 'lobby-shop-callout';
+    callout.innerHTML = `<span>Zirah, jubah &amp; seragam tambahan dibuka lewat Toko.</span><button type="button" class="mini-btn accent-btn">Buka Toko</button>`;
+    callout.querySelector('button').addEventListener('click', () => openShopModal('uniform'));
+    box.appendChild(callout);
+  } else if (activeTab === 'gear' && ul.hasLockedWeapons) {
+    const callout = document.createElement('div');
+    callout.className = 'lobby-shop-callout';
+    callout.innerHTML = `<span>Busur, Pedang Suci, Tongkat &amp; Bilah Kembar tersedia di Toko.</span><button type="button" class="mini-btn accent-btn">Buka Toko</button>`;
+    callout.querySelector('button').addEventListener('click', () => openShopModal('weapon'));
+    box.appendChild(callout);
   }
 
   if (activeTab === 'face' && cfg.gender === 'female') {
@@ -1976,7 +2048,7 @@ function bindUI() {
 
   // Guild Shop Tabs & Lobby Buttons
   const btnLobbyShop = document.getElementById('btn-lobby-shop');
-  if (btnLobbyShop) btnLobbyShop.addEventListener('click', openShopModal);
+  if (btnLobbyShop) btnLobbyShop.addEventListener('click', () => openShopModal());
 
   document.querySelectorAll('#shop-tabs .shop-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -2003,9 +2075,12 @@ function bindUI() {
       state.isGm = false;
       state.gmToken = null;
       state.player = null;
+      state.customAvatar = normalizeAvatarConfig(DEFAULT_CUSTOM_AVATAR);
       localStorage.removeItem('aetheris_auth_token');
+      localStorage.removeItem('aetheris_custom_avatar');
       sessionStorage.removeItem('aetheris_gm_token');
       localCharacter.setShopAccessory(null);
+      petCompanion.setPet(null);
       syncLobbyAuthUI();
       showScreen('auth');
       showToast('Berhasil keluar dari akun.', 'info');

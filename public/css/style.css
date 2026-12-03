@@ -2048,6 +2048,20 @@ body::after {
   transform: scale(1.15);
 }
 
+.lobby-shop-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(243, 204, 108, 0.08);
+  border: 1px dashed rgba(243, 204, 108, 0.36);
+  font-size: 11px;
+  color: #e2eaf8;
+  line-height: 1.35;
+}
+
 @media (max-width: 900px) {
   .entry-stage-area {
     width: 100%;

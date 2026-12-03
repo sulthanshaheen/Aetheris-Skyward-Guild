@@ -238,47 +238,67 @@ const COSTUME_CATALOG = [
   }
 ];
 
-// Rich Guild Shop Catalog: Uniforms, 3D Accessories, and Usable Combat Weapons!
+// Rich Guild Shop Catalog: Uniforms, 3D Accessories, High-Impact Weapons, and Monster Pets!
 const SHOP_CATALOG = [
-  // === SERAGAM BARU (UNIFORMS) ===
+  // === SERAGAM & KOSTUM (UNLOCKABLE OUTFIT STYLES & CAPES) ===
+  {
+    id: 'uni_ranger_explorer',
+    category: 'uniform',
+    name: 'Jaket Penjelajah Rimba',
+    description: 'Jaket kulit petualang dengan syal berkibar untuk penjelajah lincah. (+10 Max HP, +4% Lari)',
+    price: 110,
+    stats: { maxHpBonus: 10, damageBonus: 0, speedBonus: 0.04 },
+    outfitStyle: 'ranger',
+    capeStyle: 'scarf',
+    bottomStyle: 'long_pants',
+    colors: { tunic: '#1f8a5b', tunicTrim: '#f4d36a', cape: '#186b49', pants: '#4d3a26' }
+  },
   {
     id: 'uni_sky_guardian',
     category: 'uniform',
     name: 'Seragam Penjaga Langit',
-    description: 'Tunik biru kerajaan dengan aksen emas berkilau. (+15 Max HP)',
-    price: 120,
-    stats: { maxHpBonus: 15, damageBonus: 0 },
+    description: 'Tunik biru kerajaan dengan jubah panjang emas berkilau. (+15 Max HP, +4 DMG)',
+    price: 160,
+    stats: { maxHpBonus: 15, damageBonus: 4 },
     outfitStyle: 'champion',
+    capeStyle: 'long',
+    bottomStyle: 'long_pants',
     colors: { tunic: '#1b64c8', tunicTrim: '#f5cf64', cape: '#124694', pants: '#27344f' }
   },
   {
     id: 'uni_sun_paladin',
     category: 'uniform',
     name: 'Zirah Ksatria Surya',
-    description: 'Zirah putih gading dan emas fajar kebanggaan pelindung Guild. (+25 Max HP)',
+    description: 'Zirah baja putih gading & pelindung kaki ksatria dengan jubah emas. (+25 Max HP, +8 DMG)',
     price: 240,
-    stats: { maxHpBonus: 25, damageBonus: 4 },
+    stats: { maxHpBonus: 25, damageBonus: 8 },
     outfitStyle: 'paladin',
+    capeStyle: 'long',
+    bottomStyle: 'armored_greaves',
     colors: { tunic: '#eef3fa', tunicTrim: '#f2be42', cape: '#1d5ec4', pants: '#2b3650' }
   },
   {
     id: 'uni_astral_mage',
     category: 'uniform',
     name: 'Jubah Cendekiawan Astral',
-    description: 'Jubah bintang ungu-sian penambah kekuatan serangan Aether. (+10 Max HP, +8 DMG)',
+    description: 'Jubah bintang ungu-sian elegan penambah daya serang sihir Aether. (+15 Max HP, +14 DMG)',
     price: 320,
-    stats: { maxHpBonus: 10, damageBonus: 8 },
+    stats: { maxHpBonus: 15, damageBonus: 14 },
     outfitStyle: 'mage',
+    capeStyle: 'long',
+    bottomStyle: 'long_skirt',
     colors: { tunic: '#4e2c82', tunicTrim: '#6ef2ff', cape: '#6e3bc4', pants: '#211838' }
   },
   {
     id: 'uni_crimson_vanguard',
     category: 'uniform',
-    name: 'Seragam Pelopor Senja',
-    description: 'Seragam merah marun dan emas milik petarung garis depan. (+30 Max HP, +6 DMG)',
+    name: 'Zirah Pengintai Senja',
+    description: 'Zirah taktis merah marun, syal tempur & pelindung baja garis depan. (+35 Max HP, +12 DMG)',
     price: 400,
-    stats: { maxHpBonus: 30, damageBonus: 6 },
+    stats: { maxHpBonus: 35, damageBonus: 12 },
     outfitStyle: 'sheikah',
+    capeStyle: 'scarf',
+    bottomStyle: 'armored_greaves',
     colors: { tunic: '#a62639', tunicTrim: '#f7c95c', cape: '#6e1624', pants: '#24222c' }
   },
 
@@ -287,7 +307,7 @@ const SHOP_CATALOG = [
     id: 'acc_cloud_goggles',
     category: 'accessory',
     name: 'Kacamata Pilot Awan',
-    description: 'Kacamata perunggu berlensa kristal sian di dahi karakter.',
+    description: 'Kacamata perunggu berlensa kristal sian di dahi karakter. (+6% Lari)',
     price: 100,
     stats: { speedBonus: 0.06 }
   },
@@ -295,82 +315,91 @@ const SHOP_CATALOG = [
     id: 'acc_aether_crown',
     category: 'accessory',
     name: 'Mahkota Emas Aether',
-    description: 'Mahkota emas kuno bertahta kristal Aether bercahaya. (+10 Max HP)',
+    description: 'Mahkota emas kuno bertahta kristal Aether bercahaya. (+15 Max HP, +5 DMG)',
     price: 180,
-    stats: { maxHpBonus: 10 }
+    stats: { maxHpBonus: 15, damageBonus: 5 }
   },
   {
     id: 'acc_star_halo',
     category: 'accessory',
     name: 'Halo Bintang Kuno',
-    description: 'Cincin emas suci yang berputar lembut di atas kepala. (+5 DMG)',
+    description: 'Cincin emas suci yang berputar lembut di atas kepala. (+10 DMG)',
     price: 250,
-    stats: { damageBonus: 5 }
+    stats: { damageBonus: 10 }
   },
   {
     id: 'acc_sky_wings',
     category: 'accessory',
     name: 'Sayap Kristal Langit',
-    description: 'Sepasang sayap cahaya Aether yang mengepak indah di punggung. (+10% Lari)',
+    description: 'Sepasang sayap cahaya Aether yang mengepak indah di punggung. (+10% Lari, +15 Max HP)',
     price: 360,
-    stats: { speedBonus: 0.10, maxHpBonus: 10 }
+    stats: { speedBonus: 0.10, maxHpBonus: 15 }
   },
 
-  // === SENJATA TEMPUR (USABLE WEAPONS) ===
+  // === SENJATA TEMPUR (STARTER + 5 VARIASI KUAT DI TOKO) ===
   {
     id: 'wpn_sky_blade',
     category: 'weapon',
     name: 'Pedang Langit',
-    description: 'Pedang petualang bawaan dengan tebasan Aether cepat.',
+    description: 'Pedang & perisai bawaan pemula. Beli senjata di Toko untuk serangan jauh lebih besar!',
     price: 0,
-    backGear: 'hero_arsenal',
+    backGear: 'master_sword',
     combat: { kind: 'melee', damage: 24, range: 3.4, cooldown: 0.42, color: '#52fff0' }
   },
   {
     id: 'wpn_wind_bow',
     category: 'weapon',
     name: 'Busur Angin',
-    description: 'Menembakkan panah cahaya Aether jarak jauh ke arah monster.',
+    description: 'Menembakkan panah cahaya Aether jarak jauh dengan daya rusak tinggi.',
     price: 160,
     backGear: 'wind_bow',
-    combat: { kind: 'ranged', damage: 28, range: 15, cooldown: 0.46, speed: 28, color: '#7dffb3' }
+    combat: { kind: 'ranged', damage: 42, range: 16, cooldown: 0.44, speed: 30, color: '#7dffb3' }
   },
   {
     id: 'wpn_paladin_greatsword',
     category: 'weapon',
     name: 'Pedang Suci Paladin',
-    description: 'Pedang besar berkekuatan tebasan emas lebar dan dorongan kuat.',
+    description: 'Pedang besar berkekuatan tebasan emas super lebar dan daya hancur masif!',
     price: 260,
     backGear: 'paladin_sword',
-    combat: { kind: 'melee', damage: 40, range: 4.1, cooldown: 0.56, color: '#ffd866' }
+    combat: { kind: 'melee', damage: 68, range: 4.3, cooldown: 0.52, color: '#ffd866' }
   },
   {
     id: 'wpn_astral_staff',
     category: 'weapon',
     name: 'Tongkat Astral',
-    description: 'Meluncurkan bola energi bintang jarak jauh dengan ledakan area.',
+    description: 'Meluncurkan bola energi bintang jarak jauh dengan ledakan area dahsyat!',
     price: 340,
     backGear: 'astral_staff',
-    combat: { kind: 'ranged', damage: 44, range: 17, cooldown: 0.58, speed: 24, splash: 2.8, color: '#c47dff' }
+    combat: { kind: 'ranged', damage: 76, range: 18, cooldown: 0.54, speed: 26, splash: 3.2, color: '#c47dff' }
+  },
+  {
+    id: 'wpn_hero_arsenal',
+    category: 'weapon',
+    name: 'Arsenal Legenda Guild',
+    description: 'Kombinasi lengkap pedang, busur & perisai kuno dengan tebasan Aether dahsyat!',
+    price: 410,
+    backGear: 'hero_arsenal',
+    combat: { kind: 'melee', damage: 86, range: 4.2, cooldown: 0.42, color: '#42f5ff' }
   },
   {
     id: 'wpn_twin_aether',
     category: 'weapon',
     name: 'Pedang Kembar Aether',
-    description: 'Tebasan ganda berkecepatan tinggi dengan daya serang tertinggi.',
-    price: 460,
+    description: 'Tebasan ganda super cepat dengan serangan tertinggi untuk menaklukkan Raja Monster!',
+    price: 480,
     backGear: 'twin_blades',
-    combat: { kind: 'melee', damage: 52, range: 3.7, cooldown: 0.34, color: '#38ffe6' }
+    combat: { kind: 'melee', damage: 95, range: 3.9, cooldown: 0.34, color: '#38ffe6' }
   },
 
-  // === MONSTER PET PENDAMPING (HELPFUL MISSION PETS!) ===
+  // === MONSTER PET PENDAMPING (SEMUA DIBELI DI TOKO — TIDAK GRATIS UNTUK AKUN BARU!) ===
   {
     id: 'pet_emerald_slime',
     category: 'pet',
     name: 'Puff Slime Zamrud',
-    description: 'Slime jinak pemula yang menembakkan percikan zamrud ke monster & menarik Relik di dekatmu.',
-    price: 0,
-    pet: { kind: 'slime', damage: 11, fireRate: 2.1, range: 11, magnetRadius: 3.2, healPer5s: 0, color: '#52ff9b' }
+    description: 'Slime jinak pertama yang menembakkan percikan zamrud ke monster & menarik Relik di dekatmu.',
+    price: 90,
+    pet: { kind: 'slime', damage: 13, fireRate: 2.0, range: 11.5, magnetRadius: 3.4, healPer5s: 0, color: '#52ff9b' }
   },
   {
     id: 'pet_wind_fox',
@@ -378,7 +407,7 @@ const SHOP_CATALOG = [
     name: 'Rubah Angin Aether',
     description: 'Rubah langit lincah penembak pusaran angin & magnet Relik Aether jarak lebar.',
     price: 180,
-    pet: { kind: 'fox', damage: 17, fireRate: 1.75, range: 13, magnetRadius: 4.6, healPer5s: 0, color: '#72f7ff' }
+    pet: { kind: 'fox', damage: 20, fireRate: 1.7, range: 13, magnetRadius: 4.6, healPer5s: 0, color: '#72f7ff' }
   },
   {
     id: 'pet_sky_dragon',
@@ -386,7 +415,7 @@ const SHOP_CATALOG = [
     name: 'Naga Langit Mini',
     description: 'Naga kristal berkepak yang menyemburkan bola api emas mematikan ke monster & Raja Monster!',
     price: 300,
-    pet: { kind: 'dragon', damage: 26, fireRate: 1.45, range: 15, magnetRadius: 4.0, healPer5s: 0, color: '#ff9d3b' }
+    pet: { kind: 'dragon', damage: 32, fireRate: 1.4, range: 15, magnetRadius: 4.0, healPer5s: 0, color: '#ff9d3b' }
   },
   {
     id: 'pet_astral_owl',
@@ -394,7 +423,7 @@ const SHOP_CATALOG = [
     name: 'Burung Hantu Astral',
     description: 'Pendamping bintang yang menembakkan sinar astral, menyedot Relik 5m, & memulihkan +5 HP berkala!',
     price: 380,
-    pet: { kind: 'owl', damage: 21, fireRate: 1.6, range: 15, magnetRadius: 5.2, healPer5s: 5, color: '#c48aff' }
+    pet: { kind: 'owl', damage: 25, fireRate: 1.55, range: 15, magnetRadius: 5.2, healPer5s: 5, color: '#c48aff' }
   }
 ];
 
@@ -789,11 +818,30 @@ class GameStore {
     return true;
   }
 
-  _sanitizeCustomAvatar(raw) {
+  _getUnlockedAvatarTraits(ownedShopItems) {
+    const owned = new Set(Array.isArray(ownedShopItems) ? ownedShopItems : ['wpn_sky_blade']);
+    owned.add('wpn_sky_blade');
+    const outfits = ['champion'];
+    const capes = ['none'];
+    const bottoms = ['long_pants', 'shorts', 'pleated_skirt'];
+    const backGears = ['master_sword', 'none'];
+
+    for (const item of SHOP_CATALOG) {
+      if (!owned.has(item.id)) continue;
+      if (item.outfitStyle && outfits.indexOf(item.outfitStyle) === -1) outfits.push(item.outfitStyle);
+      if (item.capeStyle && capes.indexOf(item.capeStyle) === -1) capes.push(item.capeStyle);
+      if (item.bottomStyle && bottoms.indexOf(item.bottomStyle) === -1) bottoms.push(item.bottomStyle);
+      if (item.backGear && backGears.indexOf(item.backGear) === -1) backGears.push(item.backGear);
+    }
+    return { outfits, capes, bottoms, backGears };
+  }
+
+  _sanitizeCustomAvatar(raw, ownedShopItems) {
     if (!raw || typeof raw !== 'object') return null;
     const pick = (val, allowed, fallback) => (allowed.indexOf(val) !== -1 ? val : fallback);
     const cleanHex = (val, fallback) => (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val) ? val : fallback);
     const rc = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
+    const unlocked = this._getUnlockedAvatarTraits(ownedShopItems);
     const gender = pick(raw.gender, ['male', 'female'], 'male');
     const rawBody = raw.bodyType === 'athletic' ? 'chubby' : raw.bodyType;
     const maleHairs = ['male_kael', 'male_beach', 'male_short', 'male_spiky', 'male_parted'];
@@ -809,10 +857,10 @@ class GameStore {
       bodyType: pick(rawBody, ['slim', 'standard', 'chubby'], 'standard'),
       hairStyle: pick(raw.hairStyle, allowedHairs, defaultHair),
       facialHair: gender === 'female' ? 'none' : pick(raw.facialHair, ['none', 'mustache', 'goatee', 'full_beard'], 'none'),
-      outfitStyle: pick(raw.outfitStyle, ['champion', 'paladin', 'mage', 'sheikah', 'ranger'], 'champion'),
-      bottomStyle: pick(raw.bottomStyle, ['long_pants', 'shorts', 'pleated_skirt', 'long_skirt', 'armored_greaves'], defaultBottom),
-      capeStyle: pick(raw.capeStyle, ['none', 'scarf', 'long'], 'none'),
-      backGear: pick(raw.backGear, ['hero_arsenal', 'master_sword', 'wind_bow', 'paladin_sword', 'astral_staff', 'twin_blades', 'ranger_pack', 'none'], 'hero_arsenal'),
+      outfitStyle: pick(raw.outfitStyle, unlocked.outfits, 'champion'),
+      bottomStyle: pick(raw.bottomStyle, unlocked.bottoms, defaultBottom),
+      capeStyle: pick(raw.capeStyle, unlocked.capes, 'none'),
+      backGear: pick(raw.backGear, unlocked.backGears, 'master_sword'),
       colors: {
         tunic: cleanHex(rc.tunic, '#1c85d0'),
         tunicTrim: cleanHex(rc.tunicTrim, '#f2e8c9'),
@@ -958,24 +1006,18 @@ class GameStore {
   _ensurePlayerShopFields(player) {
     let changed = false;
     if (!Array.isArray(player.ownedShopItems)) {
-      player.ownedShopItems = ['wpn_sky_blade', 'pet_emerald_slime'];
+      player.ownedShopItems = ['wpn_sky_blade'];
       changed = true;
-    } else {
-      if (player.ownedShopItems.indexOf('wpn_sky_blade') === -1) {
-        player.ownedShopItems.unshift('wpn_sky_blade');
-        changed = true;
-      }
-      if (player.ownedShopItems.indexOf('pet_emerald_slime') === -1) {
-        player.ownedShopItems.push('pet_emerald_slime');
-        changed = true;
-      }
+    } else if (player.ownedShopItems.indexOf('wpn_sky_blade') === -1) {
+      player.ownedShopItems.unshift('wpn_sky_blade');
+      changed = true;
     }
     if (player.equippedWeapon === undefined || !player.equippedWeapon) {
       player.equippedWeapon = 'wpn_sky_blade';
       changed = true;
     }
     if (player.equippedPet === undefined) {
-      player.equippedPet = 'pet_emerald_slime';
+      player.equippedPet = null;
       changed = true;
     }
     if (player.equippedUniform === undefined) {
@@ -1028,10 +1070,23 @@ class GameStore {
     const player = this.getOrCreatePlayer(playerId);
     this._ensurePlayerShopFields(player);
     if (!itemId) {
-      if (category === 'uniform') player.equippedUniform = null;
-      else if (category === 'accessory') player.equippedAccessory = null;
-      else if (category === 'pet') player.equippedPet = null;
-      else if (category === 'weapon') player.equippedWeapon = 'wpn_sky_blade';
+      if (category === 'uniform') {
+        player.equippedUniform = null;
+        if (player.customAvatar) {
+          player.customAvatar.outfitStyle = 'champion';
+          player.customAvatar.capeStyle = 'none';
+          if (player.customAvatar.bottomStyle === 'armored_greaves' || player.customAvatar.bottomStyle === 'long_skirt') {
+            player.customAvatar.bottomStyle = player.customAvatar.gender === 'female' ? 'pleated_skirt' : 'long_pants';
+          }
+        }
+      } else if (category === 'accessory') {
+        player.equippedAccessory = null;
+      } else if (category === 'pet') {
+        player.equippedPet = null;
+      } else if (category === 'weapon') {
+        player.equippedWeapon = 'wpn_sky_blade';
+        if (player.customAvatar) player.customAvatar.backGear = 'master_sword';
+      }
       this.save();
       return { player };
     }
@@ -1050,9 +1105,13 @@ class GameStore {
     if (!item) return;
     if (category === 'uniform') {
       player.equippedUniform = item.id;
-      if (player.customAvatar && item.colors) {
-        player.customAvatar.outfitStyle = item.outfitStyle || player.customAvatar.outfitStyle;
-        player.customAvatar.colors = Object.assign({}, player.customAvatar.colors, item.colors);
+      if (player.customAvatar) {
+        if (item.outfitStyle) player.customAvatar.outfitStyle = item.outfitStyle;
+        if (item.capeStyle) player.customAvatar.capeStyle = item.capeStyle;
+        if (item.bottomStyle) player.customAvatar.bottomStyle = item.bottomStyle;
+        if (item.colors) {
+          player.customAvatar.colors = Object.assign({}, player.customAvatar.colors, item.colors);
+        }
       }
     } else if (category === 'accessory') {
       player.equippedAccessory = item.id;
@@ -1083,23 +1142,25 @@ class GameStore {
   getOrCreatePlayer(playerId, username, avatarId, customAvatar) {
     const id = String(playerId || 'guest-' + Math.random().toString(36).slice(2, 9));
     const validAvatar = AVATAR_CATALOG.find((a) => a.id === avatarId);
-    const cleanCustom = this._sanitizeCustomAvatar(customAvatar);
-    if (!this.db.players[id]) {
+    const existing = this.db.players[id];
+    const ownedForSanitize = existing && Array.isArray(existing.ownedShopItems) ? existing.ownedShopItems : ['wpn_sky_blade'];
+    const cleanCustom = this._sanitizeCustomAvatar(customAvatar, ownedForSanitize);
+    if (!existing) {
       this.db.players[id] = {
         id,
         username: String(username || 'Petualang').slice(0, 24),
         avatarId: validAvatar ? validAvatar.id : AVATAR_CATALOG[0].id,
-        customAvatar: cleanCustom || this._sanitizeCustomAvatar({}),
+        customAvatar: cleanCustom || this._sanitizeCustomAvatar({}, ['wpn_sky_blade']),
         coins: 50,
         xp: 0,
         level: 1,
         equippedCostume: 'default_avatar',
         unlockedCostumes: ['default_avatar', 'skyward_pathfinder'],
-        ownedShopItems: ['wpn_sky_blade', 'pet_emerald_slime'],
+        ownedShopItems: ['wpn_sky_blade'],
         equippedUniform: null,
         equippedAccessory: null,
         equippedWeapon: 'wpn_sky_blade',
-        equippedPet: 'pet_emerald_slime',
+        equippedPet: null,
         monstersDefeated: 0,
         completedMissions: {},
         history: [],
@@ -1107,31 +1168,31 @@ class GameStore {
       };
       this.save();
     } else {
-      let changed = this._ensurePlayerShopFields(this.db.players[id]);
-      if (!Array.isArray(this.db.players[id].history)) {
-        this.db.players[id].history = [];
+      let changed = this._ensurePlayerShopFields(existing);
+      if (!Array.isArray(existing.history)) {
+        existing.history = [];
         changed = true;
       }
-      if (!this.db.players[id].avatarId) {
-        this.db.players[id].avatarId = AVATAR_CATALOG[0].id;
+      if (!existing.avatarId) {
+        existing.avatarId = AVATAR_CATALOG[0].id;
         changed = true;
       }
-      if (!this.db.players[id].customAvatar) {
-        this.db.players[id].customAvatar = this._sanitizeCustomAvatar({});
+      if (!existing.customAvatar) {
+        existing.customAvatar = this._sanitizeCustomAvatar({}, existing.ownedShopItems);
         changed = true;
       }
       if (username && String(username).trim()) {
-        this.db.players[id].username = String(username).trim().slice(0, 24);
+        existing.username = String(username).trim().slice(0, 24);
         changed = true;
       }
       if (validAvatar) {
-        this.db.players[id].avatarId = validAvatar.id;
-        this.db.players[id].equippedCostume = 'default_avatar';
+        existing.avatarId = validAvatar.id;
+        existing.equippedCostume = 'default_avatar';
         changed = true;
       }
       if (cleanCustom) {
-        this.db.players[id].customAvatar = cleanCustom;
-        this.db.players[id].equippedCostume = 'default_avatar';
+        existing.customAvatar = cleanCustom;
+        existing.equippedCostume = 'default_avatar';
         changed = true;
       }
       if (changed) this.save();

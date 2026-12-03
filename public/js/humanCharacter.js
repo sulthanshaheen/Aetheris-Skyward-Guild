@@ -13,7 +13,7 @@ export const DEFAULT_CUSTOM_AVATAR = {
   outfitStyle: 'champion',     // 'champion' | 'paladin' | 'mage' | 'sheikah' | 'ranger'
   bottomStyle: 'long_pants',   // 'long_pants' | 'shorts' | 'pleated_skirt' | 'long_skirt' | 'armored_greaves'
   capeStyle: 'none',           // 'none' | 'scarf' | 'long'
-  backGear: 'hero_arsenal',    // 'hero_arsenal' | 'master_sword' | 'wind_bow' | 'paladin_sword' | 'astral_staff' | 'twin_blades' | 'ranger_pack' | 'none'
+  backGear: 'master_sword',    // 'master_sword' (starter) | shop-unlocked weapons | 'none'
   colors: {
     tunic: '#1c85d0',
     tunicTrim: '#f2e8c9',
